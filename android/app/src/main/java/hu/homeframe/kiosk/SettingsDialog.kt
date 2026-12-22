@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
@@ -34,7 +35,7 @@ object SettingsDialog {
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
 
-        // Fejléc + Kézikönyv gomb
+        // Fejléc + Kézikönyv gomb + kiemelt verziójelző
         val topRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -52,9 +53,17 @@ object SettingsDialog {
         val battery = BatteryReporter.readBatteryState(context)
         val batteryLabel = if (battery.level >= 0) "${battery.level}%${if (battery.charging) " (töltés)" else ""}" else "—"
         titleBlock.addView(TextView(context).apply {
-            text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · Akku: $batteryLabel"
+            text = "Verzió: v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, 0)
+        })
+        titleBlock.addView(TextView(context).apply {
+            text = "Akku: $batteryLabel · ${Build.MANUFACTURER} ${Build.MODEL}"
             setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
+            textSize = 12f
             setPadding(0, dp(2), 0, 0)
         })
         val manualBtn = Button(context).apply {
@@ -134,10 +143,53 @@ object SettingsDialog {
         val swPin = addSwitchRow(context, root, "PIN-kód védelem a menühöz", "4 számjegyű kód megnyitáskor", prefs.pinEnabled, ::dp)
         val pinInput = addTextField(context, root, "PIN-kód", prefs.pinCode, InputType.TYPE_CLASS_NUMBER, ::dp)
 
+        // 5. Verzió és eszköz információ
+        addSectionTitle(context, root, "Verzió és eszköz", ::dp)
+        val versionCardBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor("#1E3A5F"))
+        }
+        val versionCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = versionCardBg
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        versionCard.addView(TextView(context).apply {
+            text = "HomeFrame v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 15f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        versionCard.addView(TextView(context).apply {
+            text = "Kiadás dátuma: 2026-12-22"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12.5f
+            setPadding(0, dp(4), 0, 0)
+        })
+        versionCard.addView(TextView(context).apply {
+            text = "Eszköz: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12.5f
+            setPadding(0, dp(2), 0, 0)
+        })
+        versionCard.addView(TextView(context).apply {
+            text = "Akkumulátor: $batteryLabel"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12.5f
+            setPadding(0, dp(2), 0, 0)
+        })
+        root.addView(versionCard)
+
         // Alsó műveleti gombok
         val footerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(16), 0, 0)
+            setPadding(0, dp(12), 0, 0)
         }
         val exitBtn = Button(context).apply {
             text = "Kilépés"

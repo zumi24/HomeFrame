@@ -2,6 +2,14 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.3 (build 4) — 2026-12-22
+
+Jól látható verziójelző és eszközinformációs kártya a rejtett menüben
+
+- Kiemelt, könnyen leolvasható verziójelző sáv (verziószám + build szám) a rejtett menü tetején.
+- Új „Verzió és eszköz” blokk a rejtett menü alján: HomeFrame verzió, kiadás dátuma, tablet típusa, Android verzió és akkumulátor állapot.
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.3-re.
+
 ## v1.0.2 (build 3) — 2026-12-22
 
 Mély Shadow DOM javítás a Home Assistant felső fejlécéhez és két külön elrejtő kapcsoló

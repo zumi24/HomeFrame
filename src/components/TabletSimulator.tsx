@@ -613,8 +613,11 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                       <div className="text-sm font-semibold text-white">
                         {APP_META.name} Rejtett Menü
                       </div>
-                      <div className="text-xs text-slate-400 font-mono tabular-nums">
-                        v{APP_META.versionName} (build {APP_META.versionCode}) · Akku: 76%
+                      <div className="text-xs font-mono font-semibold text-sky-400 tabular-nums mt-0.5">
+                        Verzió: v{APP_META.versionName} (build {APP_META.versionCode})
+                      </div>
+                      <div className="text-[11px] text-slate-400 tabular-nums">
+                        Akku: 76% · BMAX I9 Plus (Android 12)
                       </div>
                     </div>
 
@@ -771,6 +774,24 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             checked={config.pinEnabled}
                             onChange={(v) => updateField('pinEnabled', v)}
                           />
+                        </div>
+
+                        {/* Verzió és eszköz információ */}
+                        <div className="space-y-2 pt-1">
+                          <div className="text-xs font-medium text-sky-400">
+                            Verzió és eszköz
+                          </div>
+                          <div className="p-3.5 rounded-xl bg-[#111827] border border-sky-900/70 space-y-1 text-left">
+                            <div className="text-sm font-mono font-semibold text-sky-400 tabular-nums">
+                              {APP_META.name} v{APP_META.versionName} (build {APP_META.versionCode})
+                            </div>
+                            <div className="text-xs text-slate-300 tabular-nums">
+                              Kiadás dátuma: {APP_META.releaseDate}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              Eszköz: BMAX I9 Plus · Android 12 · Akku: 76%
+                            </div>
+                          </div>
                         </div>
                       </>
                     ) : (

@@ -26,6 +26,17 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.3",
+            buildCode = 4,
+            date = "2026-12-22",
+            summary = "Jól látható verziójelző és eszközinformációs kártya a rejtett menüben",
+            changes = listOf(
+                "Kiemelt, könnyen leolvasható verziójelző sáv (verziószám + build szám) a rejtett menü tetején.",
+                "Új „Verzió és eszköz” blokk a rejtett menü alján: HomeFrame verzió, kiadás dátuma, tablet típusa, Android verzió és akkumulátor állapot.",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.3-re."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.2",
             buildCode = 3,
             date = "2026-12-22",

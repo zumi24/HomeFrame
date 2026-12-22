@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.2',
-  versionCode: 3,
+  versionName: '1.0.3',
+  versionCode: 4,
   releaseDate: '2026-12-22',
   minSdk: 26,
   targetSdk: 34,
@@ -81,6 +81,17 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.3',
+    versionCode: 4,
+    date: '2026-12-22',
+    summary: 'Jól látható verziójelző és eszközinformációs kártya a rejtett menüben',
+    changes: [
+      'Kiemelt, könnyen leolvasható verziójelző sáv (verziószám + build szám) a rejtett menü tetején.',
+      'Új „Verzió és eszköz” blokk a rejtett menü alján: HomeFrame verzió, kiadás dátuma, tablet típusa, Android verzió és akkumulátor állapot.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.3-re.',
+    ],
+  },
   {
     versionName: '1.0.2',
     versionCode: 3,
