@@ -1,0 +1,83 @@
+package hu.homeframe.kiosk
+
+/**
+ * Automatikusan verziókövetett beépített magyar felhasználói kézikönyv.
+ * Minden verzióléptetéskor a BuildConfig.VERSION_NAME / VERSION_CODE értékkel együtt frissül.
+ */
+object AppManual {
+    data class ReleaseNote(
+        val version: String,
+        val buildCode: Int,
+        val date: String,
+        val summary: String,
+        val changes: List<String>
+    )
+
+    data class ManualItem(
+        val title: String,
+        val detail: String
+    )
+
+    data class ManualSection(
+        val title: String,
+        val intro: String,
+        val items: List<ManualItem>
+    )
+
+    val releaseNotes: List<ReleaseNote> = listOf(
+        ReleaseNote(
+            version = "v1.0.0",
+            buildCode = 1,
+            date = "2026-12-22",
+            summary = "Első kiadás fali Android tabletekhez (BMAX I9 Plus és minden Android 8–15 eszköz)",
+            changes = listOf(
+                "Valódi teljes képernyős (Immersive Sticky) mód helyi HTTP Home Assistant címekhez is.",
+                "Rejtett admin menü a bal felső sarok 5× gyors megérintésével és opcionális 4 számjegyű PIN védelemmel.",
+                "Minden fő funkció élőben ki-be kapcsolható közvetlenül a tableten (újrafordítás nélkül).",
+                "Watchdog öngyógyítás: Wi-Fi vagy Home Assistant újraindulás után automatikusan újratölti a dashboardot.",
+                "Nappali és éjszakai fényerő-ütemezés, sötét óra képernyőkímélő és opcionális elülső kamerás mozgásérzékelés.",
+                "Akkumulátor-jelentés Home Assistant Webhookra a 20%–80%-os okoskonnektoros töltésvédelemhez.",
+                "Beépített, offline olvasható magyar felhasználói kézikönyv és verziótörténet a rejtett menüben.",
+                "Vektoros „Fali Keret & Okosház” Android Adaptive Icon (Material You támogatással)."
+            )
+        )
+    )
+
+    val sections: List<ManualSection> = listOf(
+        ManualSection(
+            title = "Alapkezelés és rejtett menü",
+            intro = "A HomeFrame úgy működik a falon, hogy a mindennapi használat során ne lehessen véletlenül kilépni belőle.",
+            items = listOf(
+                ManualItem("Rejtett menü megnyitása", "Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet."),
+                ManualItem("Beállítások megőrzése frissítéskor", "Az összes URL, időzítés és kapcsoló a tablet belső tárhelyén mentődik. Újabb verzió (pl. v1.0.1) rátelepítésekor minden adatod megmarad."),
+                ManualItem("Azonnali újratöltés és cache törlés", "Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, a rejtett menüben lévő „Cache törlése” gomb frissen lehúzza a felületet.")
+            )
+        ),
+        ManualSection(
+            title = "Kapcsolók részletes magyarázata",
+            intro = "A rejtett menü minden kapcsolója azonnal életbe lép mentéskor — bármikor ki-be kapcsolhatók.",
+            items = listOf(
+                ManualItem("Teljes képernyős (Immersive) mód", "Teljesen elrejti az Android felső állapotsávját és az alsó navigációs gombokat. Sima http:// helyi IP-címmel is működik, ellentétben a Chrome-mal."),
+                ManualItem("Kijelző folyamatos ébrentartása", "Megakadályozza, hogy a tablet lezárjon vagy alvó módba lépjen, így a dashboard mindig egy érintésre készen áll."),
+                ManualItem("Automatikus indulás bootkor", "Áramszünet vagy tablet-újraindítás után a rendszer betöltésekor magától elindítja a HomeFrame alkalmazást."),
+                ManualItem("Watchdog (öngyógyítás)", "Figyeli a betöltési és hálózati hibákat. Ha a Home Assistant újraindul vagy megszakad a Wi-Fi, a megadott másodperc után csendben újratölti az oldalt."),
+                ManualItem("HA fejléc és oldalsáv elrejtése", "Kis CSS/JS finomhangolással elrejti a Home Assistant saját felső sávját, ha nem szeretnél külön HACS kiosk-mode bővítményt telepíteni."),
+                ManualItem("Éjszakai fényerő-ütemezés", "Percenként ellenőrzi az órát, és a megadott éjszakai idősávban (pl. 22:00–07:00) automatikusan lehúzza a kijelző fényerejét, reggel pedig visszaemeli."),
+                ManualItem("Képernyőkímélő óra mód", "Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Bármelyik érintésre (vagy mozgásra) azonnal visszaugrik a dashboard."),
+                ManualItem("Elülső kamerás mozgásérzékelés", "Alacsony felbontású, takarékos képelemzéssel érzékeli, ha a tablet elé lépsz, és felébreszti a képernyőkímélőt. Első bekapcsoláskor kameraengedélyt kér."),
+                ManualItem("Akkumulátor-jelentés (HA Webhook)", "Rendszeres időközönként elküldi JSON-ben a tablet töltöttségi százalékát és töltési állapotát a Home Assistantnak a 20%–80%-os akkuvédelemhez.")
+            )
+        ),
+        ManualSection(
+            title = "Telepítés és gyors hibaelhárítás",
+            intro = "Hasznos tippek Android 12-es (BMAX I9 Plus) és más Android 8–15 fali tabletek beállításához.",
+            items = listOf(
+                ManualItem("Ismeretlen alkalmazások és Play Protect", "Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót."),
+                ManualItem("Automatikus indulás engedélyezése Android 12-n", "Ha újraindítás után nem ugrik fel magától, az Android Beállítások → Alkalmazások → HomeFrame → Akkumulátor menüben állítsd „Korlátlan” (Unrestricted) módra."),
+                ManualItem("Régebbi tabletek (Android 8–10)", "Ha egy régebbi tableten valamelyik új Lovelace kártya nem jelenik meg, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.")
+            )
+        )
+    )
+
+    val batteryAutomationYaml: String = "# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)\nalias: \"Fali tablet akkumulátor védelem (HomeFrame)\"\ndescription: \"20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét\"\ntrigger:\n  - platform: webhook\n    webhook_id: homeframe_battery\n    allowed_methods:\n      - POST\n    local_only: true\naction:\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int <= 20 }}\"\n        sequence:\n          - service: switch.turn_on\n            target:\n              entity_id: switch.fali_tablet_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int >= 80 }}\"\n        sequence:\n          - service: switch.turn_off\n            target:\n              entity_id: switch.fali_tablet_tolto\nmode: single"
+}

@@ -1,0 +1,337 @@
+package hu.homeframe.kiosk
+
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.view.Gravity
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+
+object SettingsDialog {
+    interface Callbacks {
+        fun onSettingsSaved()
+        fun onReloadRequested()
+        fun onClearCacheRequested()
+        fun onTestScreensaverRequested()
+        fun onExitRequested()
+    }
+
+    fun show(context: Context, prefs: Prefs, callbacks: Callbacks) {
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0B1220"))
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+
+        // Fejléc + Kézikönyv gomb
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleBlock = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleBlock.addView(TextView(context).apply {
+            text = "HomeFrame Rejtett Menü"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val battery = BatteryReporter.readBatteryState(context)
+        val batteryLabel = if (battery.level >= 0) "${battery.level}%${if (battery.charging) " (töltés)" else ""}" else "—"
+        titleBlock.addView(TextView(context).apply {
+            text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · Akku: $batteryLabel"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+            setPadding(0, dp(2), 0, 0)
+        })
+        val manualBtn = Button(context).apply {
+            text = "Kézikönyv"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            setOnClickListener { ManualDialog.show(context) }
+        }
+        topRow.addView(titleBlock)
+        topRow.addView(manualBtn)
+        root.addView(topRow)
+
+        // 1. Kapcsolat szekció
+        addSectionTitle(context, root, "Home Assistant kapcsolat", ::dp)
+        val urlInput = addTextField(context, root, "Home Assistant URL", prefs.haUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
+
+        val quickRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        val reloadBtn = Button(context).apply {
+            text = "Újratöltés"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+        }
+        val clearCacheBtn = Button(context).apply {
+            text = "Cache törlése"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        quickRow.addView(reloadBtn)
+        quickRow.addView(clearCacheBtn)
+        root.addView(quickRow)
+
+        // 2. Kiosk kapcsolók
+        addSectionTitle(context, root, "Kiosk és megbízhatóság", ::dp)
+        val swImmersive = addSwitchRow(context, root, "Teljes képernyős (Immersive) mód", "Állapotsáv és navigációs gombok elrejtése", prefs.immersiveMode, ::dp)
+        val swKeepOn = addSwitchRow(context, root, "Kijelző folyamatos ébrentartása", "A tablet nem zár le tétlenség esetén", prefs.keepScreenOn, ::dp)
+        val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után magától elindul", prefs.autoStartOnBoot, ::dp)
+        val swHideChrome = addSwitchRow(context, root, "HA fejléc / oldalsáv elrejtése", "Beépített CSS elrejtés HACS nélkül", prefs.hideHaChrome, ::dp)
+        val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
+        val watchdogInput = addTextField(context, root, "Watchdog újrapróbálkozás (mp)", prefs.watchdogTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+
+        // 3. Kijelző, fényerő és képernyőkímélő
+        addSectionTitle(context, root, "Fényerő és képernyőkímélő", ::dp)
+        val swNightDim = addSwitchRow(context, root, "Éjszakai fényerő-ütemezés", "Automatikus halványítás éjszakára", prefs.nightDimEnabled, ::dp)
+        val nightStartInput = addTextField(context, root, "Éjszakai mód kezdete (óra, 0–23)", prefs.nightStartHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val nightEndInput = addTextField(context, root, "Éjszakai mód vége (óra, 0–23)", prefs.nightEndHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val dayBrightSeek = addSliderRow(context, root, "Nappali fényerő", prefs.dayBrightness, 100, "%", ::dp)
+        val nightBrightSeek = addSliderRow(context, root, "Éjszakai fényerő", prefs.nightBrightness, 50, "%", ::dp)
+
+        val swScreensaver = addSwitchRow(context, root, "Képernyőkímélő óra mód", "Tétlenség után sötét digitális óra", prefs.screensaverEnabled, ::dp)
+        val saverMinInput = addTextField(context, root, "Képernyőkímélő késleltetés (perc)", prefs.screensaverMinutes.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+
+        val swMotion = addSwitchRow(context, root, "Elülső kamerás mozgásérzékelés", "Mozgásra felébreszti a képernyőkímélőt", prefs.motionWakeEnabled, ::dp)
+        val motionSensSeek = addSliderRow(context, root, "Mozgás érzékenység", prefs.motionSensitivity, 95, "%", ::dp)
+
+        val testSaverBtn = Button(context).apply {
+            text = "Képernyőkímélő kipróbálása most"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+        }
+        root.addView(testSaverBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(4); bottomMargin = dp(8) })
+
+        // 4. Akku-védelem & PIN
+        addSectionTitle(context, root, "Akkumulátor-védelem és PIN", ::dp)
+        val swBattery = addSwitchRow(context, root, "Akkumulátor-jelentés (HA Webhook)", "20%–80% töltésvezérléshez küldi a töltöttséget", prefs.batteryWebhookEnabled, ::dp)
+        val webhookInput = addTextField(context, root, "Webhook URL", prefs.batteryWebhookUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
+        val intervalInput = addTextField(context, root, "Küldési időköz (perc)", prefs.batteryIntervalMin.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+
+        val swPin = addSwitchRow(context, root, "PIN-kód védelem a menühöz", "4 számjegyű kód megnyitáskor", prefs.pinEnabled, ::dp)
+        val pinInput = addTextField(context, root, "PIN-kód", prefs.pinCode, InputType.TYPE_CLASS_NUMBER, ::dp)
+
+        // Alsó műveleti gombok
+        val footerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(16), 0, 0)
+        }
+        val exitBtn = Button(context).apply {
+            text = "Kilépés"
+            setTextColor(Color.parseColor("#FCA5A5"))
+            setBackgroundColor(Color.parseColor("#3B1219"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+        }
+        val saveBtn = Button(context).apply {
+            text = "Mentés és alkalmazás"
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.5f)
+        }
+        footerRow.addView(exitBtn)
+        footerRow.addView(saveBtn)
+        root.addView(footerRow)
+
+        val scroll = ScrollView(context).apply { addView(root) }
+        val dialog = AlertDialog.Builder(context)
+            .setView(scroll)
+            .create()
+
+        reloadBtn.setOnClickListener {
+            dialog.dismiss()
+            callbacks.onReloadRequested()
+        }
+        clearCacheBtn.setOnClickListener {
+            dialog.dismiss()
+            callbacks.onClearCacheRequested()
+        }
+        testSaverBtn.setOnClickListener {
+            dialog.dismiss()
+            callbacks.onTestScreensaverRequested()
+        }
+        exitBtn.setOnClickListener {
+            dialog.dismiss()
+            callbacks.onExitRequested()
+        }
+        saveBtn.setOnClickListener {
+            prefs.haUrl = urlInput.text.toString().trim().ifEmpty { prefs.haUrl }
+            prefs.immersiveMode = swImmersive.isChecked
+            prefs.keepScreenOn = swKeepOn.isChecked
+            prefs.autoStartOnBoot = swBoot.isChecked
+            prefs.hideHaChrome = swHideChrome.isChecked
+            prefs.watchdogEnabled = swWatchdog.isChecked
+            prefs.watchdogTimeoutSec = watchdogInput.text.toString().toIntOrNull() ?: prefs.watchdogTimeoutSec
+            prefs.nightDimEnabled = swNightDim.isChecked
+            prefs.nightStartHour = nightStartInput.text.toString().toIntOrNull() ?: prefs.nightStartHour
+            prefs.nightEndHour = nightEndInput.text.toString().toIntOrNull() ?: prefs.nightEndHour
+            prefs.dayBrightness = dayBrightSeek.progress.coerceAtLeast(5)
+            prefs.nightBrightness = nightBrightSeek.progress.coerceAtLeast(1)
+            prefs.screensaverEnabled = swScreensaver.isChecked
+            prefs.screensaverMinutes = saverMinInput.text.toString().toIntOrNull() ?: prefs.screensaverMinutes
+            prefs.motionWakeEnabled = swMotion.isChecked
+            prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
+            prefs.batteryWebhookEnabled = swBattery.isChecked
+            prefs.batteryWebhookUrl = webhookInput.text.toString().trim()
+            prefs.batteryIntervalMin = intervalInput.text.toString().toIntOrNull() ?: prefs.batteryIntervalMin
+            prefs.pinEnabled = swPin.isChecked
+            prefs.pinCode = pinInput.text.toString().trim().ifEmpty { "1234" }
+
+            dialog.dismiss()
+            callbacks.onSettingsSaved()
+        }
+
+        dialog.show()
+        dialog.window?.setLayout(
+            (context.resources.displayMetrics.widthPixels * 0.90).toInt(),
+            (context.resources.displayMetrics.heightPixels * 0.88).toInt()
+        )
+    }
+
+    private fun addSectionTitle(context: Context, parent: LinearLayout, title: String, dp: (Int) -> Int) {
+        parent.addView(TextView(context).apply {
+            text = title
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(16), 0, dp(6))
+        })
+    }
+
+    private fun addTextField(
+        context: Context,
+        parent: LinearLayout,
+        label: String,
+        initial: String,
+        inputType: Int,
+        dp: (Int) -> Int
+    ): EditText {
+        parent.addView(TextView(context).apply {
+            text = label
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12.5f
+            setPadding(0, dp(4), 0, dp(4))
+        })
+        val bg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1), Color.parseColor("#334155"))
+        }
+        val edit = EditText(context).apply {
+            setText(initial)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            this.inputType = inputType
+            background = bg
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            textSize = 14f
+        }
+        parent.addView(edit, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
+        return edit
+    }
+
+    private fun addSwitchRow(
+        context: Context,
+        parent: LinearLayout,
+        title: String,
+        subtitle: String,
+        checked: Boolean,
+        dp: (Int) -> Int
+    ): SwitchCompat {
+        val bg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor("#1E293B"))
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = bg
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val textCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        textCol.addView(TextView(context).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        textCol.addView(TextView(context).apply {
+            text = subtitle
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+        })
+        val sw = SwitchCompat(context).apply {
+            isChecked = checked
+        }
+        row.addView(textCol)
+        row.addView(sw)
+        parent.addView(row)
+        return sw
+    }
+
+    private fun addSliderRow(
+        context: Context,
+        parent: LinearLayout,
+        label: String,
+        initial: Int,
+        maxVal: Int,
+        unit: String,
+        dp: (Int) -> Int
+    ): SeekBar {
+        val labelView = TextView(context).apply {
+            text = "$label: $initial$unit"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 13f
+            setPadding(0, dp(4), 0, dp(2))
+        }
+        val seek = SeekBar(context).apply {
+            max = maxVal
+            progress = initial
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
+                    labelView.text = "$label: $progress$unit"
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        parent.addView(labelView)
+        parent.addView(seek, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
+        return seek
+    }
+}

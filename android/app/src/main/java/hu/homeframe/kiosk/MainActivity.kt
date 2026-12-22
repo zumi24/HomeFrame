@@ -1,0 +1,469 @@
+package hu.homeframe.kiosk
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: Prefs
+    private lateinit var webView: WebView
+    private lateinit var watchdogBanner: TextView
+    private lateinit var screensaverLayer: LinearLayout
+    private lateinit var saverClockText: TextView
+    private lateinit var saverDateText: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var motionDetector: MotionDetector? = null
+
+    private var cornerTapCount = 0
+    private var lastCornerTapMs = 0L
+    private var lastLoadedUrl = ""
+    private var lastInteractionMs = System.currentTimeMillis()
+    private var watchdogPending = false
+
+    private val minuteTicker = object : Runnable {
+        override fun run() {
+            applyBrightnessSchedule()
+            updateScreensaverClock()
+            checkScreensaverIdle()
+            handler.postDelayed(this, 15_000L)
+        }
+    }
+
+    private val batteryTicker = object : Runnable {
+        override fun run() {
+            if (prefs.batteryWebhookEnabled && prefs.batteryWebhookUrl.isNotBlank()) {
+                BatteryReporter.sendToWebhook(this@MainActivity, prefs.batteryWebhookUrl)
+            }
+            val delayMs = prefs.batteryIntervalMin.coerceAtLeast(1) * 60_000L
+            handler.postDelayed(this, delayMs)
+        }
+    }
+
+    private val watchdogReloadTask = Runnable {
+        watchdogPending = false
+        watchdogBanner.visibility = View.GONE
+        webView.loadUrl(prefs.haUrl)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+
+        buildLayout()
+        configureWebView()
+        applyAllSettings(reloadIfUrlChanged = true)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (screensaverLayer.visibility == View.VISIBLE) {
+                    wakeFromScreensaver()
+                } else if (webView.canGoBack()) {
+                    webView.goBack()
+                }
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveMode()
+        applyBrightnessSchedule()
+        handler.removeCallbacks(minuteTicker)
+        handler.post(minuteTicker)
+        handler.removeCallbacks(batteryTicker)
+        handler.postDelayed(batteryTicker, 5_000L)
+        syncMotionDetector()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(minuteTicker)
+        handler.removeCallbacks(batteryTicker)
+        handler.removeCallbacks(watchdogReloadTask)
+        motionDetector?.stop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        motionDetector?.release()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveMode()
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        if (ev?.action == MotionEvent.ACTION_DOWN) {
+            lastInteractionMs = System.currentTimeMillis()
+            if (screensaverLayer.visibility == View.VISIBLE) {
+                wakeFromScreensaver()
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun buildLayout() {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0B1220"))
+        }
+
+        webView = WebView(this)
+        root.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        // Watchdog állapotjelző sáv (csak hiba esetén jelenik meg)
+        watchdogBanner = TextView(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#CC7C2D12"))
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        root.addView(watchdogBanner, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ))
+
+        // Képernyőkímélő óra réteg
+        screensaverLayer = LinearLayout(this).apply {
+            visibility = View.GONE
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#05070B"))
+            isClickable = true
+            setOnClickListener { wakeFromScreensaver() }
+        }
+        saverClockText = TextView(this).apply {
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 72f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+        }
+        saverDateText = TextView(this).apply {
+            setTextColor(Color.parseColor("#64748B"))
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        val saverHint = TextView(this).apply {
+            text = "Érintsd meg a képernyőt a visszatéréshez"
+            setTextColor(Color.parseColor("#334155"))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(36), 0, 0)
+        }
+        screensaverLayer.addView(saverClockText)
+        screensaverLayer.addView(saverDateText)
+        screensaverLayer.addView(saverHint)
+        root.addView(screensaverLayer, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        // Láthatatlan bal felső 5× érintéses hotspot a rejtett menühöz
+        val secretHotspot = View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { handleSecretCornerTap() }
+        }
+        root.addView(secretHotspot, FrameLayout.LayoutParams(dp(96), dp(96), Gravity.TOP or Gravity.START))
+
+        setContentView(root)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun configureWebView() {
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = false
+            displayZoomControls = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                watchdogBanner.visibility = View.GONE
+                if (prefs.hideHaChrome) {
+                    injectHideHaChromeCss()
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    scheduleWatchdogReload()
+                }
+            }
+        }
+    }
+
+    private fun injectHideHaChromeCss() {
+        val js = """
+            (function() {
+              try {
+                const ha = document.querySelector('home-assistant');
+                const main = ha && ha.shadowRoot && ha.shadowRoot.querySelector('home-assistant-main');
+                const drawer = main && main.shadowRoot && main.shadowRoot.querySelector('ha-drawer');
+                if (drawer) {
+                  const styleId = 'homeframe-kiosk-css';
+                  if (!main.shadowRoot.getElementById(styleId)) {
+                    const st = document.createElement('style');
+                    st.id = styleId;
+                    st.textContent = 'ha-sidebar, .header, app-header { display: none !important; }';
+                    main.shadowRoot.appendChild(st);
+                  }
+                }
+              } catch (e) {}
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    private fun scheduleWatchdogReload() {
+        if (!prefs.watchdogEnabled || watchdogPending) return
+        watchdogPending = true
+        val sec = prefs.watchdogTimeoutSec.coerceIn(5, 120)
+        watchdogBanner.text = "A Home Assistant nem elérhető — újrapróbálkozás $sec mp múlva..."
+        watchdogBanner.visibility = View.VISIBLE
+        handler.removeCallbacks(watchdogReloadTask)
+        handler.postDelayed(watchdogReloadTask, sec * 1000L)
+    }
+
+    private fun handleSecretCornerTap() {
+        val now = System.currentTimeMillis()
+        if (now - lastCornerTapMs > 2500L) {
+            cornerTapCount = 0
+        }
+        lastCornerTapMs = now
+        cornerTapCount++
+
+        if (cornerTapCount >= 5) {
+            cornerTapCount = 0
+            if (prefs.pinEnabled) {
+                promptPinAndOpenSettings()
+            } else {
+                openSettingsDialog()
+            }
+        }
+    }
+
+    private fun promptPinAndOpenSettings() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "4 számjegyű PIN"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("HomeFrame PIN-kód")
+            .setView(input)
+            .setNegativeButton("Mégse", null)
+            .setPositiveButton("Belépés") { _, _ ->
+                if (input.text.toString() == prefs.pinCode) {
+                    openSettingsDialog()
+                } else {
+                    Toast.makeText(this, "Hibás PIN-kód", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
+
+    private fun openSettingsDialog() {
+        SettingsDialog.show(this, prefs, object : SettingsDialog.Callbacks {
+            override fun onSettingsSaved() {
+                applyAllSettings(reloadIfUrlChanged = true)
+                Toast.makeText(this@MainActivity, "Beállítások mentve", Toast.LENGTH_SHORT).show()
+            }
+
+            override fun onReloadRequested() {
+                webView.loadUrl(prefs.haUrl)
+            }
+
+            override fun onClearCacheRequested() {
+                webView.clearCache(true)
+                webView.loadUrl(prefs.haUrl)
+                Toast.makeText(this@MainActivity, "Gyorsítótár törölve", Toast.LENGTH_SHORT).show()
+            }
+
+            override fun onTestScreensaverRequested() {
+                enterScreensaver()
+            }
+
+            override fun onExitRequested() {
+                finishAffinity()
+            }
+        })
+    }
+
+    private fun applyAllSettings(reloadIfUrlChanged: Boolean) {
+        applyImmersiveMode()
+        if (prefs.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        applyBrightnessSchedule()
+        syncMotionDetector()
+
+        if (reloadIfUrlChanged && prefs.haUrl != lastLoadedUrl) {
+            lastLoadedUrl = prefs.haUrl
+            webView.loadUrl(prefs.haUrl)
+        } else if (prefs.hideHaChrome) {
+            injectHideHaChromeCss()
+        }
+    }
+
+    private fun applyImmersiveMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, !prefs.immersiveMode)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (prefs.immersiveMode) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun isNightNow(): Boolean {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val start = prefs.nightStartHour
+        val end = prefs.nightEndHour
+        return if (start < end) {
+            hour in start until end
+        } else {
+            hour >= start || hour < end
+        }
+    }
+
+    private fun applyBrightnessSchedule() {
+        val lp = window.attributes
+        if (prefs.nightDimEnabled) {
+            val pct = if (isNightNow()) prefs.nightBrightness else prefs.dayBrightness
+            lp.screenBrightness = (pct / 100f).coerceIn(0.01f, 1.0f)
+        } else {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        window.attributes = lp
+    }
+
+    private fun updateScreensaverClock() {
+        val now = Date()
+        saverClockText.text = SimpleDateFormat("HH:mm", Locale.forLanguageTag("hu")).format(now)
+        saverDateText.text = SimpleDateFormat("yyyy. MMMM d., EEEE", Locale.forLanguageTag("hu")).format(now)
+    }
+
+    private fun checkScreensaverIdle() {
+        if (!prefs.screensaverEnabled || screensaverLayer.visibility == View.VISIBLE) return
+        val idleMs = System.currentTimeMillis() - lastInteractionMs
+        if (idleMs >= prefs.screensaverMinutes.coerceAtLeast(1) * 60_000L) {
+            enterScreensaver()
+        }
+    }
+
+    private fun enterScreensaver() {
+        updateScreensaverClock()
+        screensaverLayer.visibility = View.VISIBLE
+        val lp = window.attributes
+        lp.screenBrightness = (prefs.nightBrightness / 100f).coerceIn(0.01f, 0.25f)
+        window.attributes = lp
+    }
+
+    private fun wakeFromScreensaver() {
+        lastInteractionMs = System.currentTimeMillis()
+        if (screensaverLayer.visibility == View.VISIBLE) {
+            screensaverLayer.visibility = View.GONE
+            applyBrightnessSchedule()
+        }
+    }
+
+    private fun syncMotionDetector() {
+        if (!prefs.motionWakeEnabled) {
+            motionDetector?.stop()
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 101)
+            return
+        }
+        if (motionDetector == null) {
+            motionDetector = MotionDetector(this, this) {
+                runOnUiThread { wakeFromScreensaver() }
+            }
+        }
+        motionDetector?.sensitivity = prefs.motionSensitivity
+        motionDetector?.start()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            syncMotionDetector()
+        }
+    }
+}

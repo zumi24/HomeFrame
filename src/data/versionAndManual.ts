@@ -1,0 +1,239 @@
+export interface AppMeta {
+  name: string;
+  applicationId: string;
+  versionName: string;
+  versionCode: number;
+  releaseDate: string;
+  minSdk: number;
+  targetSdk: number;
+  minAndroidLabel: string;
+  targetAndroidLabel: string;
+}
+
+export const APP_META: AppMeta = {
+  name: 'HomeFrame',
+  applicationId: 'hu.homeframe.kiosk',
+  versionName: '1.0.0',
+  versionCode: 1,
+  releaseDate: '2026-12-22',
+  minSdk: 26,
+  targetSdk: 34,
+  minAndroidLabel: 'Android 8.0+',
+  targetAndroidLabel: 'Android 14 / 15 kompatibilis',
+};
+
+export interface HomeFrameConfig {
+  haUrl: string;
+  immersiveMode: boolean;
+  keepScreenOn: boolean;
+  autoStartOnBoot: boolean;
+  watchdogEnabled: boolean;
+  watchdogTimeoutSec: number;
+  hideHaChrome: boolean;
+  nightDimEnabled: boolean;
+  nightStartHour: number;
+  nightEndHour: number;
+  dayBrightness: number;
+  nightBrightness: number;
+  screensaverEnabled: boolean;
+  screensaverMinutes: number;
+  motionWakeEnabled: boolean;
+  motionSensitivity: number;
+  batteryWebhookEnabled: boolean;
+  batteryWebhookUrl: string;
+  batteryIntervalMin: number;
+  pinEnabled: boolean;
+  pinCode: string;
+}
+
+export const DEFAULT_CONFIG: HomeFrameConfig = {
+  haUrl: 'http://192.168.1.50:8123',
+  immersiveMode: true,
+  keepScreenOn: true,
+  autoStartOnBoot: true,
+  watchdogEnabled: true,
+  watchdogTimeoutSec: 15,
+  hideHaChrome: false,
+  nightDimEnabled: true,
+  nightStartHour: 22,
+  nightEndHour: 7,
+  dayBrightness: 85,
+  nightBrightness: 8,
+  screensaverEnabled: true,
+  screensaverMinutes: 10,
+  motionWakeEnabled: false,
+  motionSensitivity: 55,
+  batteryWebhookEnabled: false,
+  batteryWebhookUrl: 'http://192.168.1.50:8123/api/webhook/homeframe_battery',
+  batteryIntervalMin: 10,
+  pinEnabled: false,
+  pinCode: '1234',
+};
+
+export interface ChangelogEntry {
+  versionName: string;
+  versionCode: number;
+  date: string;
+  summary: string;
+  changes: string[];
+}
+
+export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.0',
+    versionCode: 1,
+    date: '2026-12-22',
+    summary: 'Első kiadás fali Android tabletekhez (BMAX I9 Plus és minden Android 8–15 eszköz)',
+    changes: [
+      'Valódi teljes képernyős (Immersive Sticky) mód helyi HTTP Home Assistant címekhez is.',
+      'Rejtett admin menü a bal felső sarok 5× gyors megérintésével és opcionális 4 számjegyű PIN védelemmel.',
+      'Minden fő funkció élőben ki-be kapcsolható közvetlenül a tableten (újrafordítás nélkül).',
+      'Watchdog öngyógyítás: Wi-Fi vagy Home Assistant újraindulás után automatikusan újratölti a dashboardot.',
+      'Nappali és éjszakai fényerő-ütemezés, sötét óra képernyőkímélő és opcionális elülső kamerás mozgásérzékelés.',
+      'Akkumulátor-jelentés Home Assistant Webhookra a 20%–80%-os okoskonnektoros töltésvédelemhez.',
+      'Beépített, offline olvasható magyar felhasználói kézikönyv és verziótörténet a rejtett menüben.',
+      'Vektoros „Fali Keret & Okosház” Android Adaptive Icon (Material You támogatással).',
+    ],
+  },
+];
+
+export interface ManualItem {
+  title: string;
+  detail: string;
+}
+
+export interface ManualSection {
+  id: string;
+  title: string;
+  intro: string;
+  items: ManualItem[];
+}
+
+export const MANUAL_SECTIONS: ManualSection[] = [
+  {
+    id: 'basics',
+    title: 'Alapkezelés és rejtett menü',
+    intro:
+      'A HomeFrame úgy működik a falon, hogy a mindennapi használat során ne lehessen véletlenül kilépni belőle.',
+    items: [
+      {
+        title: 'Rejtett menü megnyitása',
+        detail:
+          'Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet.',
+      },
+      {
+        title: 'Beállítások megőrzése frissítéskor',
+        detail:
+          'Az összes URL, időzítés és kapcsoló a tablet belső tárhelyén mentődik. Újabb verzió (pl. v1.0.1) rátelepítésekor minden adatod megmarad.',
+      },
+      {
+        title: 'Azonnali újratöltés és cache törlés',
+        detail:
+          'Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, a rejtett menüben lévő „Cache törlése” gomb frissen lehúzza a felületet.',
+      },
+    ],
+  },
+  {
+    id: 'toggles',
+    title: 'Kapcsolók részletes magyarázata',
+    intro:
+      'A rejtett menü minden kapcsolója azonnal életbe lép mentéskor — bármikor ki-be kapcsolhatók.',
+    items: [
+      {
+        title: 'Teljes képernyős (Immersive) mód',
+        detail:
+          'Teljesen elrejti az Android felső állapotsávját és az alsó navigációs gombokat. Sima http:// helyi IP-címmel is működik, ellentétben a Chrome-mal.',
+      },
+      {
+        title: 'Kijelző folyamatos ébrentartása',
+        detail:
+          'Megakadályozza, hogy a tablet lezárjon vagy alvó módba lépjen, így a dashboard mindig egy érintésre készen áll.',
+      },
+      {
+        title: 'Automatikus indulás bootkor',
+        detail:
+          'Áramszünet vagy tablet-újraindítás után a rendszer betöltésekor magától elindítja a HomeFrame alkalmazást.',
+      },
+      {
+        title: 'Watchdog (öngyógyítás)',
+        detail:
+          'Figyeli a betöltési és hálózati hibákat. Ha a Home Assistant újraindul vagy megszakad a Wi-Fi, a megadott másodperc után csendben újratölti az oldalt.',
+      },
+      {
+        title: 'HA fejléc és oldalsáv elrejtése',
+        detail:
+          'Kis CSS/JS finomhangolással elrejti a Home Assistant saját felső sávját, ha nem szeretnél külön HACS kiosk-mode bővítményt telepíteni.',
+      },
+      {
+        title: 'Éjszakai fényerő-ütemezés',
+        detail:
+          'Percenként ellenőrzi az órát, és a megadott éjszakai idősávban (pl. 22:00–07:00) automatikusan lehúzza a kijelző fényerejét, reggel pedig visszaemeli.',
+      },
+      {
+        title: 'Képernyőkímélő óra mód',
+        detail:
+          'Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Bármelyik érintésre (vagy mozgásra) azonnal visszaugrik a dashboard.',
+      },
+      {
+        title: 'Elülső kamerás mozgásérzékelés',
+        detail:
+          'Alacsony felbontású, takarékos képelemzéssel érzékeli, ha a tablet elé lépsz, és felébreszti a képernyőkímélőt. Első bekapcsoláskor kameraengedélyt kér.',
+      },
+      {
+        title: 'Akkumulátor-jelentés (HA Webhook)',
+        detail:
+          'Rendszeres időközönként elküldi JSON-ben a tablet töltöttségi százalékát és töltési állapotát a Home Assistantnak a 20%–80%-os akkuvédelemhez.',
+      },
+    ],
+  },
+  {
+    id: 'troubleshooting',
+    title: 'Telepítés és gyors hibaelhárítás',
+    intro:
+      'Hasznos tippek Android 12-es (BMAX I9 Plus) és más Android 8–15 fali tabletek beállításához.',
+    items: [
+      {
+        title: 'Ismeretlen alkalmazások és Play Protect',
+        detail:
+          'Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót.',
+      },
+      {
+        title: 'Automatikus indulás engedélyezése Android 12-n',
+        detail:
+          'Ha újraindítás után nem ugrik fel magától, az Android Beállítások → Alkalmazások → HomeFrame → Akkumulátor menüben állítsd „Korlátlan” (Unrestricted) módra.',
+      },
+      {
+        title: 'Régebbi tabletek (Android 8–10)',
+        detail:
+          'Ha egy régebbi tableten valamelyik új Lovelace kártya nem jelenik meg, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
+      },
+    ],
+  },
+];
+
+export const HA_BATTERY_YAML = `# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)
+alias: "Fali tablet akkumulátor védelem (HomeFrame)"
+description: "20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét"
+trigger:
+  - platform: webhook
+    webhook_id: homeframe_battery
+    allowed_methods:
+      - POST
+    local_only: true
+action:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.json.battery | int <= 20 }}"
+        sequence:
+          - service: switch.turn_on
+            target:
+              entity_id: switch.fali_tablet_tolto
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.json.battery | int >= 80 }}"
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: switch.fali_tablet_tolto
+mode: single`;

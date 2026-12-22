@@ -1,0 +1,6 @@
+{
+  "name": "HomeFrame",
+  "description": "Androidos fali tablet kiosk alkalmazás Home Assistant dashboardhoz teljes képernyős móddal, rejtett vezérlőmenüvel, verziókövetett kézikönyvvel és kész APK-projekttel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
