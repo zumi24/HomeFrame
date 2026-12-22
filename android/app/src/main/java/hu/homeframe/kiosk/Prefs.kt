@@ -31,9 +31,13 @@ class Prefs(context: Context) {
         get() = sp.getInt("watchdog_timeout_sec", 15)
         set(value) = sp.edit().putInt("watchdog_timeout_sec", value.coerceIn(5, 120)).apply()
 
-    var hideHaChrome: Boolean
-        get() = sp.getBoolean("hide_ha_chrome", false)
-        set(value) = sp.edit().putBoolean("hide_ha_chrome", value).apply()
+    var hideHaHeader: Boolean
+        get() = sp.getBoolean("hide_ha_header", sp.getBoolean("hide_ha_chrome", false))
+        set(value) = sp.edit().putBoolean("hide_ha_header", value).apply()
+
+    var hideHaSidebar: Boolean
+        get() = sp.getBoolean("hide_ha_sidebar", sp.getBoolean("hide_ha_chrome", false))
+        set(value) = sp.edit().putBoolean("hide_ha_sidebar", value).apply()
 
     var nightDimEnabled: Boolean
         get() = sp.getBoolean("night_dim_enabled", true)

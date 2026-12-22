@@ -140,10 +140,16 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                 onChange={(v) => update('autoStartOnBoot', v)}
               />
               <ConfigToggle
-                label="HA fejléc és oldalsáv elrejtése"
-                description="CSS elrejtés HACS kiosk-mode nélkül is"
-                checked={config.hideHaChrome}
-                onChange={(v) => update('hideHaChrome', v)}
+                label="HA felső fejléc elrejtése"
+                description="Eltünteti a HA felső sávját (mély Shadow DOM, HACS nélkül)"
+                checked={config.hideHaHeader}
+                onChange={(v) => update('hideHaHeader', v)}
+              />
+              <ConfigToggle
+                label="HA bal oldalsáv elrejtése"
+                description="Eltünteti a HA oldalsó menüjét és menügombját"
+                checked={config.hideHaSidebar}
+                onChange={(v) => update('hideHaSidebar', v)}
               />
               <ConfigToggle
                 label="Watchdog (öngyógyítás)"

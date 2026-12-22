@@ -96,7 +96,8 @@ object SettingsDialog {
         val swImmersive = addSwitchRow(context, root, "Teljes képernyős (Immersive) mód", "Állapotsáv és navigációs gombok elrejtése", prefs.immersiveMode, ::dp)
         val swKeepOn = addSwitchRow(context, root, "Kijelző folyamatos ébrentartása", "A tablet nem zár le tétlenség esetén", prefs.keepScreenOn, ::dp)
         val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után magától elindul", prefs.autoStartOnBoot, ::dp)
-        val swHideChrome = addSwitchRow(context, root, "HA fejléc / oldalsáv elrejtése", "Beépített CSS elrejtés HACS nélkül", prefs.hideHaChrome, ::dp)
+        val swHideHeader = addSwitchRow(context, root, "HA felső fejléc elrejtése", "Eltünteti a HA felső sávját (mély Shadow DOM)", prefs.hideHaHeader, ::dp)
+        val swHideSidebar = addSwitchRow(context, root, "HA bal oldalsáv elrejtése", "Eltünteti a HA oldalsó menüjét és menügombját", prefs.hideHaSidebar, ::dp)
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
         val watchdogInput = addTextField(context, root, "Watchdog újrapróbálkozás (mp)", prefs.watchdogTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
 
@@ -180,7 +181,8 @@ object SettingsDialog {
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
             prefs.autoStartOnBoot = swBoot.isChecked
-            prefs.hideHaChrome = swHideChrome.isChecked
+            prefs.hideHaHeader = swHideHeader.isChecked
+            prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked
             prefs.watchdogTimeoutSec = watchdogInput.text.toString().toIntOrNull() ?: prefs.watchdogTimeoutSec
             prefs.nightDimEnabled = swNightDim.isChecked

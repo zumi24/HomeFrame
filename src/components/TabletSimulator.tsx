@@ -335,11 +335,11 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                 className="absolute top-0 left-0 w-20 h-20 z-30 bg-transparent hover:bg-sky-400/10 focus-visible:outline focus-visible:outline-sky-400 transition-colors cursor-pointer"
               />
 
-              {/* Szimulált Home Assistant fejléc (elrejthető a hideHaChrome kapcsolóval) */}
-              {!config.hideHaChrome && (
+              {/* Szimulált Home Assistant fejléc (elrejthető a hideHaHeader kapcsolóval) */}
+              {!config.hideHaHeader && (
                 <div className="h-12 px-4 bg-[#101B2D] border-b border-slate-800/90 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-3">
-                    <Menu className="w-4 h-4 text-slate-400" />
+                    {!config.hideHaSidebar && <Menu className="w-4 h-4 text-slate-400" />}
                     <span className="text-sm font-medium text-slate-100">
                       Otthon — Áttekintés
                     </span>
@@ -353,7 +353,7 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
 
               {/* Szimulált Home Assistant Lovelace Dashboard */}
               <div className="flex-1 flex overflow-hidden">
-                {!config.hideHaChrome && orientation === 'landscape' && (
+                {!config.hideHaSidebar && orientation === 'landscape' && (
                   <aside className="w-44 bg-[#0E1626] border-r border-slate-800/80 p-3 hidden sm:flex flex-col gap-1 shrink-0 text-xs">
                     <div className="px-2.5 py-2 rounded-md bg-sky-500/15 text-sky-300 font-medium flex items-center gap-2">
                       <Home className="w-3.5 h-3.5" />
@@ -724,10 +724,16 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             onChange={(v) => updateField('autoStartOnBoot', v)}
                           />
                           <TabletToggleRow
-                            title="HA fejléc és oldalsáv elrejtése"
-                            subtitle="Csak a Lovelace kártyák maradnak láthatóak"
-                            checked={config.hideHaChrome}
-                            onChange={(v) => updateField('hideHaChrome', v)}
+                            title="HA felső fejléc elrejtése"
+                            subtitle="Eltünteti a HA felső sávját (mély Shadow DOM)"
+                            checked={config.hideHaHeader}
+                            onChange={(v) => updateField('hideHaHeader', v)}
+                          />
+                          <TabletToggleRow
+                            title="HA bal oldalsáv elrejtése"
+                            subtitle="Eltünteti a HA oldalsó menüjét és menügombját"
+                            checked={config.hideHaSidebar}
+                            onChange={(v) => updateField('hideHaSidebar', v)}
                           />
                           <TabletToggleRow
                             title="Watchdog (öngyógyítás)"

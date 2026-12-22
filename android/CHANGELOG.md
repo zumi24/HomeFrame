@@ -2,6 +2,15 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.2 (build 3) — 2026-12-22
+
+Mély Shadow DOM javítás a Home Assistant felső fejlécéhez és két külön elrejtő kapcsoló
+
+- A HA fejléc és oldalsáv elrejtése két külön kapcsolóra bontva: „HA felső fejléc elrejtése” és „HA bal oldalsáv elrejtése”.
+- Új, mély Shadow DOM-ot (hui-root, ha-drawer) folyamatosan figyelő injektáló motor, amely az újabb Home Assistant verziók felső sávját és annak üres helyfoglalását (--header-height: 0px) is biztosan eltünteti.
+- Kikapcsoláskor élőben, újratöltés nélkül visszaállítja a fejlécet és az oldalsávot.
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.2-re.
+
 ## v1.0.1 (build 2) — 2026-12-22
 
 GitHub Actions APK fordító munkafolyamat javítása

@@ -26,6 +26,18 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.2",
+            buildCode = 3,
+            date = "2026-12-22",
+            summary = "Mély Shadow DOM javítás a Home Assistant felső fejlécéhez és két külön elrejtő kapcsoló",
+            changes = listOf(
+                "A HA fejléc és oldalsáv elrejtése két külön kapcsolóra bontva: „HA felső fejléc elrejtése” és „HA bal oldalsáv elrejtése”.",
+                "Új, mély Shadow DOM-ot (hui-root, ha-drawer) folyamatosan figyelő injektáló motor, amely az újabb Home Assistant verziók felső sávját és annak üres helyfoglalását (--header-height: 0px) is biztosan eltünteti.",
+                "Kikapcsoláskor élőben, újratöltés nélkül visszaállítja a fejlécet és az oldalsávot.",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.2-re."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.1",
             buildCode = 2,
             date = "2026-12-22",
@@ -71,7 +83,8 @@ object AppManual {
                 ManualItem("Kijelző folyamatos ébrentartása", "Megakadályozza, hogy a tablet lezárjon vagy alvó módba lépjen, így a dashboard mindig egy érintésre készen áll."),
                 ManualItem("Automatikus indulás bootkor", "Áramszünet vagy tablet-újraindítás után a rendszer betöltésekor magától elindítja a HomeFrame alkalmazást."),
                 ManualItem("Watchdog (öngyógyítás)", "Figyeli a betöltési és hálózati hibákat. Ha a Home Assistant újraindul vagy megszakad a Wi-Fi, a megadott másodperc után csendben újratölti az oldalt."),
-                ManualItem("HA fejléc és oldalsáv elrejtése", "Kis CSS/JS finomhangolással elrejti a Home Assistant saját felső sávját, ha nem szeretnél külön HACS kiosk-mode bővítményt telepíteni."),
+                ManualItem("HA felső fejléc elrejtése", "Mély Shadow DOM elrejtéssel eltünteti a Home Assistant felső sávját és a helyét is kinullázza (HACS kiosk-mode nélkül). Kikapcsoláskor azonnal visszaáll."),
+                ManualItem("HA bal oldalsáv elrejtése", "Elrejti a Home Assistant bal oldali menüsávját és a menügombot, így a teljes kijelzőt csak a fali kártyáid töltik ki. Átjelentkezéshez bármikor visszakapcsolható."),
                 ManualItem("Éjszakai fényerő-ütemezés", "Percenként ellenőrzi az órát, és a megadott éjszakai idősávban (pl. 22:00–07:00) automatikusan lehúzza a kijelző fényerejét, reggel pedig visszaemeli."),
                 ManualItem("Képernyőkímélő óra mód", "Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Bármelyik érintésre (vagy mozgásra) azonnal visszaugrik a dashboard."),
                 ManualItem("Elülső kamerás mozgásérzékelés", "Alacsony felbontású, takarékos képelemzéssel érzékeli, ha a tablet elé lépsz, és felébreszti a képernyőkímélőt. Első bekapcsoláskor kameraengedélyt kér."),

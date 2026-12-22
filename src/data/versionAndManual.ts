@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.1',
-  versionCode: 2,
+  versionName: '1.0.2',
+  versionCode: 3,
   releaseDate: '2026-12-22',
   minSdk: 26,
   targetSdk: 34,
@@ -29,7 +29,8 @@ export interface HomeFrameConfig {
   autoStartOnBoot: boolean;
   watchdogEnabled: boolean;
   watchdogTimeoutSec: number;
-  hideHaChrome: boolean;
+  hideHaHeader: boolean;
+  hideHaSidebar: boolean;
   nightDimEnabled: boolean;
   nightStartHour: number;
   nightEndHour: number;
@@ -53,7 +54,8 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   autoStartOnBoot: true,
   watchdogEnabled: true,
   watchdogTimeoutSec: 15,
-  hideHaChrome: false,
+  hideHaHeader: false,
+  hideHaSidebar: false,
   nightDimEnabled: true,
   nightStartHour: 22,
   nightEndHour: 7,
@@ -79,6 +81,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.2',
+    versionCode: 3,
+    date: '2026-12-22',
+    summary: 'Mély Shadow DOM javítás a Home Assistant felső fejlécéhez és két külön elrejtő kapcsoló',
+    changes: [
+      'A HA fejléc és oldalsáv elrejtése két külön kapcsolóra bontva: „HA felső fejléc elrejtése” és „HA bal oldalsáv elrejtése”.',
+      'Új, mély Shadow DOM-ot (hui-root, ha-drawer) folyamatosan figyelő injektáló motor, amely az újabb Home Assistant verziók felső sávját és annak üres helyfoglalását (--header-height: 0px) is biztosan eltünteti.',
+      'Kikapcsoláskor élőben, újratöltés nélkül visszaállítja a fejlécet és az oldalsávot.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.2-re.',
+    ],
+  },
   {
     versionName: '1.0.1',
     versionCode: 2,
@@ -170,9 +184,14 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Figyeli a betöltési és hálózati hibákat. Ha a Home Assistant újraindul vagy megszakad a Wi-Fi, a megadott másodperc után csendben újratölti az oldalt.',
       },
       {
-        title: 'HA fejléc és oldalsáv elrejtése',
+        title: 'HA felső fejléc elrejtése',
         detail:
-          'Kis CSS/JS finomhangolással elrejti a Home Assistant saját felső sávját, ha nem szeretnél külön HACS kiosk-mode bővítményt telepíteni.',
+          'Mély Shadow DOM elrejtéssel eltünteti a Home Assistant felső sávját és a helyét is kinullázza (HACS kiosk-mode nélkül). Kikapcsoláskor azonnal visszaáll.',
+      },
+      {
+        title: 'HA bal oldalsáv elrejtése',
+        detail:
+          'Elrejti a Home Assistant bal oldali menüsávját és a menügombot, így a teljes kijelzőt csak a fali kártyáid töltik ki. Átjelentkezéshez bármikor visszakapcsolható.',
       },
       {
         title: 'Éjszakai fényerő-ütemezés',

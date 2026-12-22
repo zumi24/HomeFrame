@@ -420,9 +420,13 @@ class Prefs(context: Context) {
         get() = sp.getInt("watchdog_timeout_sec", ${config.watchdogTimeoutSec})
         set(value) = sp.edit().putInt("watchdog_timeout_sec", value.coerceIn(5, 120)).apply()
 
-    var hideHaChrome: Boolean
-        get() = sp.getBoolean("hide_ha_chrome", ${config.hideHaChrome})
-        set(value) = sp.edit().putBoolean("hide_ha_chrome", value).apply()
+    var hideHaHeader: Boolean
+        get() = sp.getBoolean("hide_ha_header", sp.getBoolean("hide_ha_chrome", ${config.hideHaHeader}))
+        set(value) = sp.edit().putBoolean("hide_ha_header", value).apply()
+
+    var hideHaSidebar: Boolean
+        get() = sp.getBoolean("hide_ha_sidebar", sp.getBoolean("hide_ha_chrome", ${config.hideHaSidebar}))
+        set(value) = sp.edit().putBoolean("hide_ha_sidebar", value).apply()
 
     var nightDimEnabled: Boolean
         get() = sp.getBoolean("night_dim_enabled", ${config.nightDimEnabled})
@@ -954,7 +958,8 @@ object SettingsDialog {
         val swImmersive = addSwitchRow(context, root, "Teljes képernyős (Immersive) mód", "Állapotsáv és navigációs gombok elrejtése", prefs.immersiveMode, ::dp)
         val swKeepOn = addSwitchRow(context, root, "Kijelző folyamatos ébrentartása", "A tablet nem zár le tétlenség esetén", prefs.keepScreenOn, ::dp)
         val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után magától elindul", prefs.autoStartOnBoot, ::dp)
-        val swHideChrome = addSwitchRow(context, root, "HA fejléc / oldalsáv elrejtése", "Beépített CSS elrejtés HACS nélkül", prefs.hideHaChrome, ::dp)
+        val swHideHeader = addSwitchRow(context, root, "HA felső fejléc elrejtése", "Eltünteti a HA felső sávját (mély Shadow DOM)", prefs.hideHaHeader, ::dp)
+        val swHideSidebar = addSwitchRow(context, root, "HA bal oldalsáv elrejtése", "Eltünteti a HA oldalsó menüjét és menügombját", prefs.hideHaSidebar, ::dp)
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
         val watchdogInput = addTextField(context, root, "Watchdog újrapróbálkozás (mp)", prefs.watchdogTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
 
@@ -1038,7 +1043,8 @@ object SettingsDialog {
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
             prefs.autoStartOnBoot = swBoot.isChecked
-            prefs.hideHaChrome = swHideChrome.isChecked
+            prefs.hideHaHeader = swHideHeader.isChecked
+            prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked
             prefs.watchdogTimeoutSec = watchdogInput.text.toString().toIntOrNull() ?: prefs.watchdogTimeoutSec
             prefs.nightDimEnabled = swNightDim.isChecked
@@ -1437,9 +1443,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 watchdogBanner.visibility = View.GONE
-                if (prefs.hideHaChrome) {
-                    injectHideHaChromeCss()
-                }
+                applyHaChromeSettings()
             }
 
             override fun onReceivedError(
@@ -1455,23 +1459,97 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun injectHideHaChromeCss() {
+    private fun applyHaChromeSettings() {
         val js = """
             (function() {
-              try {
-                const ha = document.querySelector('home-assistant');
-                const main = ha && ha.shadowRoot && ha.shadowRoot.querySelector('home-assistant-main');
-                const drawer = main && main.shadowRoot && main.shadowRoot.querySelector('ha-drawer');
-                if (drawer) {
-                  const styleId = 'homeframe-kiosk-css';
-                  if (!main.shadowRoot.getElementById(styleId)) {
-                    const st = document.createElement('style');
-                    st.id = styleId;
-                    st.textContent = 'ha-sidebar, .header, app-header { display: none !important; }';
-                    main.shadowRoot.appendChild(st);
+              window.__hfHideHeader = ${'$'}{prefs.hideHaHeader};
+              window.__hfHideSidebar = ${'$'}{prefs.hideHaSidebar};
+
+              function upsertStyle(root, id, css, enabled) {
+                if (!root) return;
+                var existing = root.getElementById ? root.getElementById(id) : root.querySelector('#' + id);
+                if (enabled) {
+                  if (!existing) {
+                    var st = document.createElement('style');
+                    st.id = id;
+                    st.textContent = css;
+                    root.appendChild(st);
+                  }
+                } else if (existing) {
+                  existing.remove();
+                }
+              }
+
+              function findDeep(root, selector, depth) {
+                if (!root || depth > 6) return null;
+                var direct = root.querySelector ? root.querySelector(selector) : null;
+                if (direct) return direct;
+                var children = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                for (var i = 0; i < children.length; i++) {
+                  var sr = children[i].shadowRoot;
+                  if (sr) {
+                    var found = findDeep(sr, selector, depth + 1);
+                    if (found) return found;
                   }
                 }
-              } catch (e) {}
+                return null;
+              }
+
+              function applyHomeFrameChrome() {
+                try {
+                  var hideHeader = !!window.__hfHideHeader;
+                  var hideSidebar = !!window.__hfHideSidebar;
+
+                  var ha = document.querySelector('home-assistant');
+                  var main = ha && ha.shadowRoot && ha.shadowRoot.querySelector('home-assistant-main');
+                  var mainRoot = main && main.shadowRoot;
+                  var drawer = mainRoot && mainRoot.querySelector('ha-drawer');
+                  var drawerRoot = drawer && drawer.shadowRoot;
+
+                  upsertStyle(
+                    mainRoot,
+                    'hf-hide-sidebar',
+                    'ha-sidebar { display: none !important; } ha-drawer { --mdc-drawer-width: 0px !important; }',
+                    hideSidebar
+                  );
+                  upsertStyle(
+                    drawerRoot,
+                    'hf-hide-drawer',
+                    '.mdc-drawer { display: none !important; width: 0px !important; } .mdc-drawer-app-content { margin-left: 0px !important; padding-left: 0px !important; }',
+                    hideSidebar
+                  );
+
+                  var huiRoot = findDeep(mainRoot || document, 'hui-root', 0);
+                  if (huiRoot) {
+                    var huiSr = huiRoot.shadowRoot;
+                    upsertStyle(
+                      huiSr,
+                      'hf-hide-header',
+                      '.header, app-header, .toolbar { display: none !important; height: 0px !important; } #view { min-height: 100vh !important; padding-top: 0px !important; margin-top: 0px !important; } :host { --header-height: 0px !important; }',
+                      hideHeader
+                    );
+                    if (hideHeader) {
+                      huiRoot.style.setProperty('--header-height', '0px');
+                    } else {
+                      huiRoot.style.removeProperty('--header-height');
+                    }
+                    upsertStyle(
+                      huiSr,
+                      'hf-hide-menu-btn',
+                      'ha-menu-button { display: none !important; }',
+                      hideSidebar
+                    );
+                  }
+                } catch (e) {}
+              }
+
+              applyHomeFrameChrome();
+              if (!window.__hfChromeTimer) {
+                window.__hfChromeTimer = setInterval(applyHomeFrameChrome, 1200);
+                window.addEventListener('location-changed', function() {
+                  setTimeout(applyHomeFrameChrome, 250);
+                });
+              }
             })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
@@ -1564,8 +1642,8 @@ class MainActivity : AppCompatActivity() {
         if (reloadIfUrlChanged && prefs.haUrl != lastLoadedUrl) {
             lastLoadedUrl = prefs.haUrl
             webView.loadUrl(prefs.haUrl)
-        } else if (prefs.hideHaChrome) {
-            injectHideHaChromeCss()
+        } else {
+            applyHaChromeSettings()
         }
     }
 
