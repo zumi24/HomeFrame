@@ -1695,10 +1695,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Saját aláíró kulcs (opcionális GitHub Secret)
-        if: \${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: \${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "\${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
-          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/app/release.keystore" >> $GITHUB_ENV
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/app/release.keystore" >> "$GITHUB_ENV"
+          fi
 
       - name: ${apkBaseName}.apk fordítása
         env:

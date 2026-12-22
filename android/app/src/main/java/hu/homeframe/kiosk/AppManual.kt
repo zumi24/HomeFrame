@@ -26,6 +26,16 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.1",
+            buildCode = 2,
+            date = "2026-12-22",
+            summary = "GitHub Actions APK fordító munkafolyamat javítása",
+            changes = listOf(
+                "GitHub Actions workflow javítása: az opcionális aláíró kulcs (KEYSTORE_BASE64) ellenőrzése step-szintű if helyett biztonságos env változóval történik.",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.1-re."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.0",
             buildCode = 1,
             date = "2026-12-22",

@@ -2,6 +2,13 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.1 (build 2) — 2026-12-22
+
+GitHub Actions APK fordító munkafolyamat javítása
+
+- GitHub Actions workflow javítása: az opcionális aláíró kulcs (KEYSTORE_BASE64) ellenőrzése step-szintű if helyett biztonságos env változóval történik.
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.1-re.
+
 ## v1.0.0 (build 1) — 2026-12-22
 
 Első kiadás fali Android tabletekhez (BMAX I9 Plus és minden Android 8–15 eszköz)

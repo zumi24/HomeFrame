@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.0',
-  versionCode: 1,
+  versionName: '1.0.1',
+  versionCode: 2,
   releaseDate: '2026-12-22',
   minSdk: 26,
   targetSdk: 34,
@@ -79,6 +79,16 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.1',
+    versionCode: 2,
+    date: '2026-12-22',
+    summary: 'GitHub Actions APK fordító munkafolyamat javítása',
+    changes: [
+      'GitHub Actions workflow javítása: az opcionális aláíró kulcs (KEYSTORE_BASE64) ellenőrzése step-szintű if helyett biztonságos env változóval történik.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.1-re.',
+    ],
+  },
   {
     versionName: '1.0.0',
     versionCode: 1,

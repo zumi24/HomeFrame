@@ -91,7 +91,7 @@ export const SourceAndBuildView: React.FC<SourceAndBuildViewProps> = ({
             },
             {
               step: '03. Automatikus fordítás',
-              desc: 'Nyisd meg az Actions fület: a GitHub 2 perc alatt legyártja a HomeFrame-v1.0.0.apk fájlt.',
+              desc: `Nyisd meg az Actions fület: a GitHub 2 perc alatt legyártja a ${APP_META.name}-v${APP_META.versionName}.apk fájlt.`,
             },
             {
               step: '04. Telepítés tabletre',

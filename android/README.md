@@ -1,8 +1,8 @@
-# HomeFrame v1.0.0
+# HomeFrame v1.0.1
 
 Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (Android 8.0–15, BMAX I9 Plus és minden más Android tablet).
 
-## Fő funkciók (v1.0.0)
+## Fő funkciók (v1.0.1)
 - Valódi teljes képernyős (Immersive) mód helyi `http://` Home Assistant szerverhez is
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel)
 - Minden funkció élőben ki-be kapcsolható közvetlenül a tableten
@@ -14,7 +14,7 @@ Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (And
 1. Hozz létre egy új (akár privát) repót a GitHubon `HomeFrame` néven.
 2. Töltsd fel a kicsomagolt projekt összes fájlját (a `.github` mappával együtt!).
 3. Nyisd meg a repóban az **Actions** fület — a fordítás automatikusan elindul.
-4. ~2 perc múlva kattints a sikeres futásra, és az **Artifacts** résznél töltsd le a kész `HomeFrame-v1.0.0.apk` fájlt.
+4. ~2 perc múlva kattints a sikeres futásra, és az **Artifacts** résznél töltsd le a kész `HomeFrame-v1.0.1.apk` fájlt.
 5. Másold át a tabletre és telepítsd!
 
 ## Fix aláíró kulcs a későbbi zökkenőmentes frissítésekhez (opcionális)
