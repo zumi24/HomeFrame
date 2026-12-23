@@ -13,9 +13,9 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.3',
-  versionCode: 4,
-  releaseDate: '2026-12-22',
+  versionName: '1.0.5',
+  versionCode: 6,
+  releaseDate: '2026-12-23',
   minSdk: 26,
   targetSdk: 34,
   minAndroidLabel: 'Android 8.0+',
@@ -81,6 +81,30 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.5',
+    versionCode: 6,
+    date: '2026-12-23',
+    summary: '1-kattintásos GitHub Actions aláíró kulcs generátor a törlés nélküli, adatmegőrző APK frissítésekhez',
+    changes: [
+      'Új „HomeFrame Aláíró Kulcs Generálása (egyszeri)” GitHub Actions munkafolyamat: telepítés nélkül legyártja a saját fix keystore kulcsot és a 4 bemásolható GitHub Secret értéket.',
+      'Megerősített Base64 dekódolás és egyértelmű aláírás-visszajelzés az APK fordító munkafolyamatban (szóköz- és sortörés-biztos).',
+      'A kulcs beállítása után minden jövőbeli kiadás sima „Frissítés” gombbal települ a tabletre (URL, BMAX bejelentkezés és kapcsolók megmaradnak).',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.5-re.',
+    ],
+  },
+  {
+    versionName: '1.0.4',
+    versionCode: 5,
+    date: '2026-12-22',
+    summary: 'Valósidejű WebRTC/MSE kamerakép optimalizálás, hardveres videógyorsítás és WebView verzió kijelző',
+    changes: [
+      'WebView videó-gyorsítás (LAYER_TYPE_HARDWARE), WebRTC/MSE médiaengedélyek (onPermissionRequest) és Chrome-kompatibilis User-Agent a 15–20 mp-es HLS késés megszüntetéséhez.',
+      'Ultragyors O(1) Shadow DOM útvonal a HA fejléc/oldalsáv elrejtéséhez — megszűnt a háttérbeli teljes DOM-keresés, így a tablet CPU-ja 100%-ban az élőképnek marad.',
+      'A rejtett menü „Verzió és eszköz” kártyája mostantól az Android System WebView pontos verziószámát is kiírja (régi WebView esetén frissítési javaslattal).',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.4-re.',
+    ],
+  },
   {
     versionName: '1.0.3',
     versionCode: 4,
@@ -159,7 +183,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       {
         title: 'Beállítások megőrzése frissítéskor',
         detail:
-          'Az összes URL, időzítés és kapcsoló a tablet belső tárhelyén mentődik. Újabb verzió (pl. v1.0.1) rátelepítésekor minden adatod megmarad.',
+          'Ha beállítottad a 4 GitHub Secret kulcsot a „HomeFrame Aláíró Kulcs Generálása” munkafolyamattal, minden újabb verzió (pl. v1.0.6, v1.1.0) törlés nélkül, sima „Frissítés” gombbal települ, és megmarad az URL, a BMAX belépés és minden kapcsolód.',
       },
       {
         title: 'Azonnali újratöltés és cache törlés',
@@ -243,9 +267,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Ha újraindítás után nem ugrik fel magától, az Android Beállítások → Alkalmazások → HomeFrame → Akkumulátor menüben állítsd „Korlátlan” (Unrestricted) módra.',
       },
       {
-        title: 'Régebbi tabletek (Android 8–10)',
+        title: 'Valósidejű kamerakép késés elkerülése',
         detail:
-          'Ha egy régebbi tableten valamelyik új Lovelace kártya nem jelenik meg, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
+          'A HomeFrame v1.0.4 hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
       },
     ],
   },

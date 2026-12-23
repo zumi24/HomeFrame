@@ -877,6 +877,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.webkit.WebViewCompat
 
 object SettingsDialog {
     interface Callbacks {
@@ -1040,6 +1041,23 @@ object SettingsDialog {
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
         })
+        val webViewPkg = WebViewCompat.getCurrentWebViewPackage(context)
+        val webViewVer = webViewPkg?.versionName ?: "Ismeretlen"
+        val webViewMajor = webViewVer.substringBefore('.').toIntOrNull() ?: 999
+        versionCard.addView(TextView(context).apply {
+            text = "WebView motor: ${'$'}webViewVer"
+            setTextColor(if (webViewMajor < 115) Color.parseColor("#F59E0B") else Color.parseColor("#94A3B8"))
+            textSize = 12.5f
+            setPadding(0, dp(2), 0, 0)
+        })
+        if (webViewMajor < 115) {
+            versionCard.addView(TextView(context).apply {
+                text = "Tipp: Frissítsd a Play Áruházban az Android System WebView appot a gyors kameraképhez!"
+                setTextColor(Color.parseColor("#FBBF24"))
+                textSize = 11.5f
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
         versionCard.addView(TextView(context).apply {
             text = "Akkumulátor: ${'$'}batteryLabel"
             setTextColor(Color.parseColor("#94A3B8"))
@@ -1270,6 +1288,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -1357,6 +1376,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
+        webView.resumeTimers()
         applyImmersiveMode()
         applyBrightnessSchedule()
         handler.removeCallbacks(minuteTicker)
@@ -1477,10 +1498,14 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
+        // Hardveres GPU réteg a zökkenőmentes, alacsony késleltetésű élőképhez
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
+            allowContentAccess = true
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             useWideViewPort = true
@@ -1488,9 +1513,26 @@ class MainActivity : AppCompatActivity() {
             builtInZoomControls = false
             displayZoomControls = false
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Chrome-kompatibilis User-Agent, hogy a HA WebRTC élőképet küldjön 15 mp-es HLS helyett
+            userAgentString = userAgentString
+                .replace("; wv)", ")")
+                .replace("Version/4.0 ", "")
         }
 
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val allowed = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
+                    }.toTypedArray()
+                    if (allowed.isNotEmpty()) {
+                        request.grant(allowed)
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -1532,17 +1574,13 @@ class MainActivity : AppCompatActivity() {
                 }
               }
 
-              function findDeep(root, selector, depth) {
-                if (!root || depth > 6) return null;
-                var direct = root.querySelector ? root.querySelector(selector) : null;
-                if (direct) return direct;
-                var children = root.querySelectorAll ? root.querySelectorAll('*') : [];
-                for (var i = 0; i < children.length; i++) {
-                  var sr = children[i].shadowRoot;
-                  if (sr) {
-                    var found = findDeep(sr, selector, depth + 1);
-                    if (found) return found;
-                  }
+              function getHuiRootFast(mainRoot) {
+                if (!mainRoot) return null;
+                var resolver = mainRoot.querySelector('partial-panel-resolver');
+                var panel = resolver && resolver.querySelector('ha-panel-lovelace');
+                if (panel && panel.shadowRoot) {
+                  var direct = panel.shadowRoot.querySelector('hui-root');
+                  if (direct) return direct;
                 }
                 return null;
               }
@@ -1571,7 +1609,7 @@ class MainActivity : AppCompatActivity() {
                     hideSidebar
                   );
 
-                  var huiRoot = findDeep(mainRoot || document, 'hui-root', 0);
+                  var huiRoot = getHuiRootFast(mainRoot);
                   if (huiRoot) {
                     var huiSr = huiRoot.shadowRoot;
                     upsertStyle(
@@ -1596,8 +1634,17 @@ class MainActivity : AppCompatActivity() {
               }
 
               applyHomeFrameChrome();
-              if (!window.__hfChromeTimer) {
-                window.__hfChromeTimer = setInterval(applyHomeFrameChrome, 1200);
+
+              var needWatcher = !!window.__hfHideHeader || !!window.__hfHideSidebar;
+              if (needWatcher && !window.__hfChromeTimer) {
+                window.__hfChromeTimer = setInterval(applyHomeFrameChrome, 2000);
+              } else if (!needWatcher && window.__hfChromeTimer) {
+                clearInterval(window.__hfChromeTimer);
+                window.__hfChromeTimer = null;
+              }
+
+              if (!window.__hfLocBound) {
+                window.__hfLocBound = true;
                 window.addEventListener('location-changed', function() {
                   setTimeout(applyHomeFrameChrome, 250);
                 });
@@ -1824,13 +1871,16 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Saját aláíró kulcs (opcionális GitHub Secret)
+      - name: Saját aláíró kulcs (GitHub Secret)
         env:
           KEYSTORE_BASE64: \${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\\n\\r ' | base64 -d > app/release.keystore
             echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/app/release.keystore" >> "$GITHUB_ENV"
+            echo ">>> Aláírás: Saját fix kulcs (KEYSTORE_BASE64) — zökkenőmentes frissítés aktív!"
+          else
+            echo ">>> Aláírás: Ideiglenes debug kulcs (a frissítéshez állítsd be a 4 GitHub Secretet)."
           fi
 
       - name: ${apkBaseName}.apk fordítása
@@ -1853,6 +1903,74 @@ jobs:
           retention-days: 90
 `;
 
+  files['.github/workflows/generate-keystore.yml'] = `name: ${APP_META.name} Aláíró Kulcs Generálása (egyszeri)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-keystore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Java 17 beállítása (keytool)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Saját fix Android aláíró kulcs létrehozása
+        run: |
+          mkdir -p keystore-out
+          PASS=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20)
+          ALIAS="homeframe"
+
+          keytool -genkeypair -v \\
+            -keystore keystore-out/homeframe-release.keystore \\
+            -storetype PKCS12 \\
+            -alias "$ALIAS" \\
+            -keyalg RSA \\
+            -keysize 2048 \\
+            -validity 10000 \\
+            -storepass "$PASS" \\
+            -keypass "$PASS" \\
+            -dname "CN=HomeFrame, OU=SmartHome, O=HomeFrame, L=Budapest, C=HU"
+
+          B64=$(base64 -w 0 keystore-out/homeframe-release.keystore)
+
+          cat <<EOF > keystore-out/GITHUB_SECRETS.txt
+          =========================================================
+          HOMEFRAME — GITHUB SECRETS BEÁLLÍTÁS (EGYSZERI TEENDŐ)
+          =========================================================
+          Másold be ezt a 4 értéket a GitHub repódba:
+          Settings -> Secrets and variables -> Actions -> New repository secret
+
+          1) Name:   KEY_ALIAS
+             Secret: $ALIAS
+
+          2) Name:   KEYSTORE_PASSWORD
+             Secret: $PASS
+
+          3) Name:   KEY_PASSWORD
+             Secret: $PASS
+
+          4) Name:   KEYSTORE_BASE64
+             Secret:
+          $B64
+          =========================================================
+          EOF
+
+      - name: Kulcs és bemásolható Secrets fájl feltöltése (1 napig elérhető)
+        uses: actions/upload-artifact@v4
+        with:
+          name: homeframe-signing-secrets
+          path: keystore-out/
+          retention-days: 1
+`;
+
   files['CHANGELOG.md'] = generateChangelogMarkdown();
 
   files['README.md'] = `# ${APP_META.name} v${APP_META.versionName}
@@ -1861,29 +1979,22 @@ Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (And
 
 ## Fő funkciók (v${APP_META.versionName})
 - Valódi teljes képernyős (Immersive) mód helyi \`http://\` Home Assistant szerverhez is
-- Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel)
-- Minden funkció élőben ki-be kapcsolható közvetlenül a tableten
+- Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)
+- Külön kapcsolható HA felső fejléc és bal oldalsáv elrejtés
+- Hardveres videó-gyorsítás és Chrome-kompatibilis WebRTC kamerakép
 - Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő
 - Opcionális elülső kamerás mozgásérzékelés és 20%–80% akku-védelmi HA Webhook
 - Beépített, verziókövetett magyar felhasználói kézikönyv offline
 
-## APK fordítása 2 perc alatt (Android Studio nélkül, GitHub Actions-szel)
-1. Hozz létre egy új (akár privát) repót a GitHubon \`HomeFrame\` néven.
-2. Töltsd fel a kicsomagolt projekt összes fájlját (a \`.github\` mappával együtt!).
-3. Nyisd meg a repóban az **Actions** fület — a fordítás automatikusan elindul.
-4. ~2 perc múlva kattints a sikeres futásra, és az **Artifacts** résznél töltsd le a kész \`${apkBaseName}.apk\` fájlt.
-5. Másold át a tabletre és telepítsd!
-
-## Fix aláíró kulcs a későbbi zökkenőmentes frissítésekhez (opcionális)
-Ha szeretnéd, hogy a későbbi \`v1.0.1\` / \`v1.1.0\` frissítések mindig adatvesztés nélkül rátelepüljenek az előzőre:
-1. Generálj egyszer egy kulcsot:
-   \`keytool -genkey -v -keystore homeframe.keystore -alias homeframe -keyalg RSA -keysize 2048 -validity 10000\`
-2. Kódold Base64-be: \`base64 -w 0 homeframe.keystore\`
-3. A GitHub repóban (*Settings → Secrets and variables → Actions*) add hozzá ezt a 4 titkot:
-   - \`KEYSTORE_BASE64\`
+## Törlés nélküli APK frissítések (egyszeri 1-kattintásos kulcsgenerálás)
+1. A GitHubon nyisd meg az **Actions** fület → bal oldalon kattints a **HomeFrame Aláíró Kulcs Generálása (egyszeri)** elemre → **Run workflow**.
+2. 30 másodperc múlva töltsd le a \`homeframe-signing-secrets\` Artifact fájlt, és nyisd meg belőle a \`GITHUB_SECRETS.txt\` fájlt.
+3. A GitHub repóban (*Settings → Secrets and variables → Actions → New repository secret*) add hozzá a 4 értéket:
+   - \`KEY_ALIAS\`
    - \`KEYSTORE_PASSWORD\`
-   - \`KEY_ALIAS\` (pl. \`homeframe\`)
    - \`KEY_PASSWORD\`
+   - \`KEYSTORE_BASE64\`
+4. Töröld a \`homeframe-signing-secrets\` Artifactot a biztonság kedvéért, majd futtasd a **Build HomeFrame APK** munkafolyamatot!
 `;
 
   return files;

@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -102,6 +103,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
+        webView.resumeTimers()
         applyImmersiveMode()
         applyBrightnessSchedule()
         handler.removeCallbacks(minuteTicker)
@@ -222,10 +225,14 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
+        // Hardveres GPU réteg a zökkenőmentes, alacsony késleltetésű élőképhez
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
+            allowContentAccess = true
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             useWideViewPort = true
@@ -233,9 +240,26 @@ class MainActivity : AppCompatActivity() {
             builtInZoomControls = false
             displayZoomControls = false
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Chrome-kompatibilis User-Agent, hogy a HA WebRTC élőképet küldjön 15 mp-es HLS helyett
+            userAgentString = userAgentString
+                .replace("; wv)", ")")
+                .replace("Version/4.0 ", "")
         }
 
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val allowed = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
+                    }.toTypedArray()
+                    if (allowed.isNotEmpty()) {
+                        request.grant(allowed)
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -277,17 +301,13 @@ class MainActivity : AppCompatActivity() {
                 }
               }
 
-              function findDeep(root, selector, depth) {
-                if (!root || depth > 6) return null;
-                var direct = root.querySelector ? root.querySelector(selector) : null;
-                if (direct) return direct;
-                var children = root.querySelectorAll ? root.querySelectorAll('*') : [];
-                for (var i = 0; i < children.length; i++) {
-                  var sr = children[i].shadowRoot;
-                  if (sr) {
-                    var found = findDeep(sr, selector, depth + 1);
-                    if (found) return found;
-                  }
+              function getHuiRootFast(mainRoot) {
+                if (!mainRoot) return null;
+                var resolver = mainRoot.querySelector('partial-panel-resolver');
+                var panel = resolver && resolver.querySelector('ha-panel-lovelace');
+                if (panel && panel.shadowRoot) {
+                  var direct = panel.shadowRoot.querySelector('hui-root');
+                  if (direct) return direct;
                 }
                 return null;
               }
@@ -316,7 +336,7 @@ class MainActivity : AppCompatActivity() {
                     hideSidebar
                   );
 
-                  var huiRoot = findDeep(mainRoot || document, 'hui-root', 0);
+                  var huiRoot = getHuiRootFast(mainRoot);
                   if (huiRoot) {
                     var huiSr = huiRoot.shadowRoot;
                     upsertStyle(
@@ -341,8 +361,17 @@ class MainActivity : AppCompatActivity() {
               }
 
               applyHomeFrameChrome();
-              if (!window.__hfChromeTimer) {
-                window.__hfChromeTimer = setInterval(applyHomeFrameChrome, 1200);
+
+              var needWatcher = !!window.__hfHideHeader || !!window.__hfHideSidebar;
+              if (needWatcher && !window.__hfChromeTimer) {
+                window.__hfChromeTimer = setInterval(applyHomeFrameChrome, 2000);
+              } else if (!needWatcher && window.__hfChromeTimer) {
+                clearInterval(window.__hfChromeTimer);
+                window.__hfChromeTimer = null;
+              }
+
+              if (!window.__hfLocBound) {
+                window.__hfLocBound = true;
                 window.addEventListener('location-changed', function() {
                   setTimeout(applyHomeFrameChrome, 250);
                 });

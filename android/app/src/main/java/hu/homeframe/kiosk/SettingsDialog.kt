@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.webkit.WebViewCompat
 
 object SettingsDialog {
     interface Callbacks {
@@ -167,7 +168,7 @@ object SettingsDialog {
             setTypeface(typeface, Typeface.BOLD)
         })
         versionCard.addView(TextView(context).apply {
-            text = "Kiadás dátuma: 2026-12-22"
+            text = "Kiadás dátuma: 2026-12-23"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 12.5f
             setPadding(0, dp(4), 0, 0)
@@ -178,6 +179,23 @@ object SettingsDialog {
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
         })
+        val webViewPkg = WebViewCompat.getCurrentWebViewPackage(context)
+        val webViewVer = webViewPkg?.versionName ?: "Ismeretlen"
+        val webViewMajor = webViewVer.substringBefore('.').toIntOrNull() ?: 999
+        versionCard.addView(TextView(context).apply {
+            text = "WebView motor: $webViewVer"
+            setTextColor(if (webViewMajor < 115) Color.parseColor("#F59E0B") else Color.parseColor("#94A3B8"))
+            textSize = 12.5f
+            setPadding(0, dp(2), 0, 0)
+        })
+        if (webViewMajor < 115) {
+            versionCard.addView(TextView(context).apply {
+                text = "Tipp: Frissítsd a Play Áruházban az Android System WebView appot a gyors kameraképhez!"
+                setTextColor(Color.parseColor("#FBBF24"))
+                textSize = 11.5f
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
         versionCard.addView(TextView(context).apply {
             text = "Akkumulátor: $batteryLabel"
             setTextColor(Color.parseColor("#94A3B8"))

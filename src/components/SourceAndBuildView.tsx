@@ -109,13 +109,13 @@ export const SourceAndBuildView: React.FC<SourceAndBuildViewProps> = ({
         </div>
       </section>
 
-      {/* Opcionális fix aláíró kulcs a későbbi verziók zökkenőmentes rátelepítéséhez */}
+      {/* Fix aláíró kulcs a későbbi verziók törlés nélküli rátelepítéséhez */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-sky-600" />
             <h2 className="text-sm font-semibold text-slate-900">
-              Opcionális: fix aláíró kulcs a későbbi verziófrissítésekhez (v1.0.0 → v1.0.1)
+              Törlés nélküli frissítések (egyszeri 1-kattintásos kulcsgenerálás GitHubon)
             </h2>
           </div>
           <button
@@ -131,19 +131,15 @@ export const SourceAndBuildView: React.FC<SourceAndBuildViewProps> = ({
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                Keytool parancs másolása
+                Helyi keytool parancs
               </>
             )}
           </button>
         </div>
 
         <p className="text-xs text-slate-600 leading-relaxed">
-          Alapból kulcs nélkül is azonnal lefordul az APK. Ha viszont hosszú távon szeretnéd, hogy minden új verzió adatvesztés nélkül rátelepüljön az előzőre, futtasd egyszer az alábbi parancsot, majd a GitHub repó <span className="font-medium text-slate-800">Settings → Secrets → Actions</span> menüjében add hozzá a <code className="font-mono">KEYSTORE_BASE64</code>, <code className="font-mono">KEYSTORE_PASSWORD</code>, <code className="font-mono">KEY_ALIAS</code> és <code className="font-mono">KEY_PASSWORD</code> értékeket:
+          Nem kell semmit telepítened a gépedre: a GitHubon az <span className="font-medium text-slate-800">Actions → HomeFrame Aláíró Kulcs Generálása (egyszeri) → Run workflow</span> gomb 30 mp alatt legenerálja a saját kulcsodat egy letölthető <code className="font-mono">GITHUB_SECRETS.txt</code> fájlban. Másold be belőle a 4 értéket (<code className="font-mono">KEY_ALIAS</code>, <code className="font-mono">KEYSTORE_PASSWORD</code>, <code className="font-mono">KEY_PASSWORD</code>, <code className="font-mono">KEYSTORE_BASE64</code>) a <span className="font-medium text-slate-800">Settings → Secrets and variables → Actions</span> menübe — onnantól minden jövőbeli verzió sima „Frissítés” gombbal települ adatvesztés nélkül!
         </p>
-
-        <pre className="p-3 rounded-lg bg-slate-900 text-sky-100 text-xs font-mono overflow-x-auto">
-          <code>{KEYTOOL_CMD}</code>
-        </pre>
       </section>
 
       {/* Beépített forráskód böngésző */}

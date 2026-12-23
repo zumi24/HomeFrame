@@ -2,6 +2,24 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.5 (build 6) — 2026-12-23
+
+1-kattintásos GitHub Actions aláíró kulcs generátor a törlés nélküli, adatmegőrző APK frissítésekhez
+
+- Új „HomeFrame Aláíró Kulcs Generálása (egyszeri)” GitHub Actions munkafolyamat: telepítés nélkül legyártja a saját fix keystore kulcsot és a 4 bemásolható GitHub Secret értéket.
+- Megerősített Base64 dekódolás és egyértelmű aláírás-visszajelzés az APK fordító munkafolyamatban (szóköz- és sortörés-biztos).
+- A kulcs beállítása után minden jövőbeli kiadás sima „Frissítés” gombbal települ a tabletre (URL, BMAX bejelentkezés és kapcsolók megmaradnak).
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.5-re.
+
+## v1.0.4 (build 5) — 2026-12-22
+
+Valósidejű WebRTC/MSE kamerakép optimalizálás, hardveres videógyorsítás és WebView verzió kijelző
+
+- WebView videó-gyorsítás (LAYER_TYPE_HARDWARE), WebRTC/MSE médiaengedélyek (onPermissionRequest) és Chrome-kompatibilis User-Agent a 15–20 mp-es HLS késés megszüntetéséhez.
+- Ultragyors O(1) Shadow DOM útvonal a HA fejléc/oldalsáv elrejtéséhez — megszűnt a háttérbeli teljes DOM-keresés, így a tablet CPU-ja 100%-ban az élőképnek marad.
+- A rejtett menü „Verzió és eszköz” kártyája mostantól az Android System WebView pontos verziószámát is kiírja (régi WebView esetén frissítési javaslattal).
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.4-re.
+
 ## v1.0.3 (build 4) — 2026-12-22
 
 Jól látható verziójelző és eszközinformációs kártya a rejtett menüben

@@ -791,6 +791,9 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             <div className="text-xs text-slate-400">
                               Eszköz: BMAX I9 Plus · Android 12 · Akku: 76%
                             </div>
+                            <div className="text-xs font-mono text-slate-400 tabular-nums">
+                              WebView motor: 131.0.6778 (WebRTC hardveres gyorsítás)
+                            </div>
                           </div>
                         </div>
                       </>

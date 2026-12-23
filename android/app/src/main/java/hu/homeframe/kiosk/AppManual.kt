@@ -26,6 +26,30 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.5",
+            buildCode = 6,
+            date = "2026-12-23",
+            summary = "1-kattintásos GitHub Actions aláíró kulcs generátor a törlés nélküli, adatmegőrző APK frissítésekhez",
+            changes = listOf(
+                "Új „HomeFrame Aláíró Kulcs Generálása (egyszeri)” GitHub Actions munkafolyamat: telepítés nélkül legyártja a saját fix keystore kulcsot és a 4 bemásolható GitHub Secret értéket.",
+                "Megerősített Base64 dekódolás és egyértelmű aláírás-visszajelzés az APK fordító munkafolyamatban (szóköz- és sortörés-biztos).",
+                "A kulcs beállítása után minden jövőbeli kiadás sima „Frissítés” gombbal települ a tabletre (URL, BMAX bejelentkezés és kapcsolók megmaradnak).",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.5-re."
+            )
+        ),
+        ReleaseNote(
+            version = "v1.0.4",
+            buildCode = 5,
+            date = "2026-12-22",
+            summary = "Valósidejű WebRTC/MSE kamerakép optimalizálás, hardveres videógyorsítás és WebView verzió kijelző",
+            changes = listOf(
+                "WebView videó-gyorsítás (LAYER_TYPE_HARDWARE), WebRTC/MSE médiaengedélyek (onPermissionRequest) és Chrome-kompatibilis User-Agent a 15–20 mp-es HLS késés megszüntetéséhez.",
+                "Ultragyors O(1) Shadow DOM útvonal a HA fejléc/oldalsáv elrejtéséhez — megszűnt a háttérbeli teljes DOM-keresés, így a tablet CPU-ja 100%-ban az élőképnek marad.",
+                "A rejtett menü „Verzió és eszköz” kártyája mostantól az Android System WebView pontos verziószámát is kiírja (régi WebView esetén frissítési javaslattal).",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.4-re."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.3",
             buildCode = 4,
             date = "2026-12-22",
@@ -82,7 +106,7 @@ object AppManual {
             intro = "A HomeFrame úgy működik a falon, hogy a mindennapi használat során ne lehessen véletlenül kilépni belőle.",
             items = listOf(
                 ManualItem("Rejtett menü megnyitása", "Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet."),
-                ManualItem("Beállítások megőrzése frissítéskor", "Az összes URL, időzítés és kapcsoló a tablet belső tárhelyén mentődik. Újabb verzió (pl. v1.0.1) rátelepítésekor minden adatod megmarad."),
+                ManualItem("Beállítások megőrzése frissítéskor", "Ha beállítottad a 4 GitHub Secret kulcsot a „HomeFrame Aláíró Kulcs Generálása” munkafolyamattal, minden újabb verzió (pl. v1.0.6, v1.1.0) törlés nélkül, sima „Frissítés” gombbal települ, és megmarad az URL, a BMAX belépés és minden kapcsolód."),
                 ManualItem("Azonnali újratöltés és cache törlés", "Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, a rejtett menüben lévő „Cache törlése” gomb frissen lehúzza a felületet.")
             )
         ),
@@ -108,7 +132,7 @@ object AppManual {
             items = listOf(
                 ManualItem("Ismeretlen alkalmazások és Play Protect", "Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót."),
                 ManualItem("Automatikus indulás engedélyezése Android 12-n", "Ha újraindítás után nem ugrik fel magától, az Android Beállítások → Alkalmazások → HomeFrame → Akkumulátor menüben állítsd „Korlátlan” (Unrestricted) módra."),
-                ManualItem("Régebbi tabletek (Android 8–10)", "Ha egy régebbi tableten valamelyik új Lovelace kártya nem jelenik meg, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.")
+                ManualItem("Valósidejű kamerakép késés elkerülése", "A HomeFrame v1.0.4 hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.")
             )
         )
     )
