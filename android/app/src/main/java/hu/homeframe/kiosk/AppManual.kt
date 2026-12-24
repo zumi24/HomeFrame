@@ -26,6 +26,18 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.2.0",
+            buildCode = 12,
+            date = "2026-12-24",
+            summary = "Tablet elnevezés többtabletes 20–80% akkuvédelemhez, képernyőkímélő óramozgatás + akku %, és 1-gombos beállítás mentés/átmásolás",
+            changes = listOf(
+                "Tablet elnevezés (pl. eloszoba, nappali): az akkumulátor HA Webhook mostantól elküldi a tablet_name mezőt is, így több BMAX tablet akkuját is külön-külön védheted 20%–80% között.",
+                "Képernyőkímélő fejlesztések (külön kapcsolhatók): finom óramozgatás (Pixel Shift) percenként a kijelző kíméléséért, és opcionális halvány akku % kijelzés a dátum alatt.",
+                "Beállítások mentése és átmásolása (Export / Import): 1 gombnyomással megosztható vagy vágólapra másolható az összes HomeFrame beállítás, és a másik tableten ugyanígy 1 lépésben betölthető.",
+                "Beépített offline kézikönyv (2 tabletes 20%–80% akkuvédelem HA YAML mintával) és verziótörténet frissítve v1.2.0-ra."
+            )
+        ),
+        ReleaseNote(
             version = "v1.1.1",
             buildCode = 11,
             date = "2026-12-24",
@@ -187,9 +199,10 @@ object AppManual {
                 ManualItem("HA felső fejléc elrejtése", "Mély Shadow DOM elrejtéssel eltünteti a Home Assistant felső sávját és a helyét is kinullázza (HACS kiosk-mode nélkül). Kikapcsoláskor azonnal visszaáll."),
                 ManualItem("HA bal oldalsáv elrejtése", "Elrejti a Home Assistant bal oldali menüsávját és a menügombot, így a teljes kijelzőt csak a fali kártyáid töltik ki. Átjelentkezéshez bármikor visszakapcsolható."),
                 ManualItem("Éjszakai fényerő-ütemezés", "Percenként ellenőrzi az órát, és a megadott éjszakai idősávban (pl. 22:00–07:00) automatikusan lehúzza a kijelző fényerejét, reggel pedig visszaemeli."),
-                ManualItem("Képernyőkímélő óra mód", "Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Bármelyik érintésre (vagy mozgásra) azonnal visszaugrik a dashboard."),
+                ManualItem("Képernyőkímélő óra mód, óramozgatás és akku %", "Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Külön kapcsolható a percenkénti finom óramozgatás (Pixel Shift a kijelző kíméléséért) és a halvány akkumulátor % kijelzés az óra alatt."),
                 ManualItem("Elülső kamerás mozgásérzékelés", "Alacsony felbontású, takarékos képelemzéssel érzékeli, ha a tablet elé lépsz, és felébreszti a képernyőkímélőt. Első bekapcsoláskor kameraengedélyt kér."),
-                ManualItem("Akkumulátor-jelentés (HA Webhook)", "Rendszeres időközönként elküldi JSON-ben a tablet töltöttségi százalékát és töltési állapotát a Home Assistantnak a 20%–80%-os akkuvédelemhez.")
+                ManualItem("Tablet elnevezés és többtabletes akkumulátor-jelentés (HA Webhook)", "Add meg a tablet nevét (pl. eloszoba, nappali) a rejtett menüben: a Webhook JSON-ben elküldi a tablet_name, battery és charging értékeket, így több fali tablet töltőjét is külön vezérelheted 20%–80% között."),
+                ManualItem("Beállítások mentése és átmásolása tabletek között (Export / Import)", "A rejtett menü „Mentés / megosztás” gombjával vágólapra másolhatod vagy Quick Share / Bluetooth / e-mail segítségével átküldheted az összes beállításodat a másik tabletre, ahol a „Betöltés” gombbal egy lépésben visszaállítható.")
             )
         ),
         ManualSection(
@@ -204,7 +217,7 @@ object AppManual {
         )
     )
 
-    val batteryAutomationYaml: String = "# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)\nalias: \"Fali tablet akkumulátor védelem (HomeFrame)\"\ndescription: \"20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét\"\ntrigger:\n  - platform: webhook\n    webhook_id: homeframe_battery\n    allowed_methods:\n      - POST\n    local_only: true\naction:\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int <= 20 }}\"\n        sequence:\n          - service: switch.turn_on\n            target:\n              entity_id: switch.fali_tablet_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int >= 80 }}\"\n        sequence:\n          - service: switch.turn_off\n            target:\n              entity_id: switch.fali_tablet_tolto\nmode: single"
+    val batteryAutomationYaml: String = "# Home Assistant — Többtabletes 20%–80% akkuvédelem (HomeFrame v1.2.0+)\n# Mindkét tableten állítsd be a \"Tablet neve\" mezőt (pl. eloszoba és nappali) és ugyanazt a Webhook URL-t!\nalias: \"Fali tabletek akkumulátor védelem (20%–80%)\"\ndescription: \"Külön vezérli az előszobai és nappali BMAX tablet okoskonnektorát a tablet_name alapján\"\ntriggers:\n  - trigger: webhook\n    webhook_id: homeframe_battery\n    allowed_methods:\n      - POST\n    local_only: true\nactions:\n  - choose:\n      # 1. tablet: eloszoba\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.tablet_name == 'eloszoba' and (trigger.json.battery | int) <= 20 }}\"\n        sequence:\n          - action: switch.turn_on\n            target:\n              entity_id: switch.bmax_eloszoba_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.tablet_name == 'eloszoba' and (trigger.json.battery | int) >= 80 }}\"\n        sequence:\n          - action: switch.turn_off\n            target:\n              entity_id: switch.bmax_eloszoba_tolto\n      # 2. tablet: nappali\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.tablet_name == 'nappali' and (trigger.json.battery | int) <= 20 }}\"\n        sequence:\n          - action: switch.turn_on\n            target:\n              entity_id: switch.bmax_nappali_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.tablet_name == 'nappali' and (trigger.json.battery | int) >= 80 }}\"\n        sequence:\n          - action: switch.turn_off\n            target:\n              entity_id: switch.bmax_nappali_tolto\nmode: queued"
 
     val doorbellAutomationYaml: String = "# 1) Home Assistant configuration.yaml (1 vagy 2 tablethez — írd át az IP-címeket!):\n# A visszaugrási időt (15 mp – 5 perc) közvetlenül az egyes tabletek rejtett menüjében állíthatod!\nrest_command:\n  bmax_kapu_kamera_1:\n    url: \"http://192.168.50.120:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123\"\n    method: GET\n  bmax_kapu_kamera_2:\n    url: \"http://192.168.50.121:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123\"\n    method: GET\n\n# 2) Automatizálás csengőre (mindkét BMAX tabletet felébreszti és megnyitja a kamerát):\nalias: \"Csengő -> BMAX tabletek ébresztése és kapu kamera\"\ntriggers:\n  - trigger: state\n    entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra\n    to: \"on\"\nactions:\n  - action: rest_command.bmax_kapu_kamera_1\n  - action: rest_command.bmax_kapu_kamera_2\nmode: restart"
 }

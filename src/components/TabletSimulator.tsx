@@ -540,14 +540,30 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                 }}
                 className="absolute inset-0 z-40 bg-[#05070B] flex flex-col items-center justify-center text-center p-6 cursor-pointer"
               >
-                <div className="text-6xl sm:text-7xl font-mono font-medium tabular-nums text-slate-200 tracking-tight">
-                  {formattedClock}
-                </div>
-                <div className="text-sm sm:text-base text-slate-500 mt-2 capitalize">
-                  {formattedDate}
-                </div>
-                <div className="text-xs text-slate-700 mt-10">
-                  Érintsd meg a képernyőt a visszatéréshez
+                <div
+                  className="transition-transform duration-700 flex flex-col items-center"
+                  style={
+                    config.screensaverPixelShiftEnabled
+                      ? {
+                          transform: `translate(${Math.round(Math.cos(((now.getMinutes() % 12) * Math.PI) / 6) * 20)}px, ${Math.round(Math.sin(((now.getMinutes() % 12) * Math.PI) / 6) * 14)}px)`,
+                        }
+                      : undefined
+                  }
+                >
+                  <div className="text-6xl sm:text-7xl font-mono font-medium tabular-nums text-slate-200 tracking-tight">
+                    {formattedClock}
+                  </div>
+                  <div className="text-sm sm:text-base text-slate-500 mt-2 capitalize">
+                    {formattedDate}
+                  </div>
+                  {config.screensaverShowBatteryEnabled && (
+                    <div className="text-xs font-mono tabular-nums text-slate-500 mt-2.5">
+                      Akku: 76% · Töltés
+                    </div>
+                  )}
+                  <div className="text-xs text-slate-700 mt-8">
+                    Érintsd meg a képernyőt a visszatéréshez
+                  </div>
                 </div>
               </button>
             )}
@@ -620,7 +636,7 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                         Verzió: v{APP_META.versionName} (build {APP_META.versionCode})
                       </div>
                       <div className="text-[11px] text-slate-400 tabular-nums">
-                        Akku: 76% · BMAX I9 Plus (Android 12)
+                        {config.tabletName} · Akku: 76% · BMAX I9 Plus (Android 12)
                       </div>
                     </div>
 
@@ -666,9 +682,19 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                   <div className="flex-1 overflow-y-auto p-5 space-y-5">
                     {menuTab === 'settings' ? (
                       <>
-                        {/* URL és gyors gombok */}
+                        {/* Tablet név és URL */}
                         <div className="space-y-2.5">
                           <label className="block text-xs font-medium text-sky-400">
+                            Tablet neve (pl. eloszoba, nappali)
+                          </label>
+                          <input
+                            type="text"
+                            value={config.tabletName}
+                            onChange={(e) => updateField('tabletName', e.target.value)}
+                            placeholder="eloszoba"
+                            className="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                          />
+                          <label className="block text-xs font-medium text-sky-400 pt-1">
                             Home Assistant URL
                           </label>
                           <div className="flex flex-col sm:flex-row gap-2">
@@ -826,6 +852,18 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             onChange={(v) => updateField('screensaverEnabled', v)}
                           />
                           <TabletToggleRow
+                            title="Képernyőkímélő óramozgatás (beégés ellen)"
+                            subtitle="Percenként pár millimétert finoman elmozdítja az órát"
+                            checked={config.screensaverPixelShiftEnabled}
+                            onChange={(v) => updateField('screensaverPixelShiftEnabled', v)}
+                          />
+                          <TabletToggleRow
+                            title="Akku % megjelenítése a képernyőkímélőn"
+                            subtitle="Halványan kiírja a töltöttséget az óra alatt"
+                            checked={config.screensaverShowBatteryEnabled}
+                            onChange={(v) => updateField('screensaverShowBatteryEnabled', v)}
+                          />
+                          <TabletToggleRow
                             title="Elülső kamerás mozgásérzékelés"
                             subtitle={`Érzékenység: ${config.motionSensitivity}%`}
                             checked={config.motionWakeEnabled}
@@ -878,6 +916,49 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                           </button>
                         </div>
 
+                        {/* Beállítások mentése / átmásolása */}
+                        <div className="space-y-2 pt-1">
+                          <div className="text-xs font-medium text-sky-400">
+                            Beállítások mentése / átmásolása
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+                                  showToast('Beállítások JSON vágólapra másolva');
+                                } catch {
+                                  showToast('Beállítások mentve');
+                                }
+                              }}
+                              className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
+                            >
+                              Mentés / megosztás
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const txt = await navigator.clipboard.readText();
+                                  const parsed = JSON.parse(txt);
+                                  if (parsed && typeof parsed.haUrl === 'string') {
+                                    onChangeConfig({ ...config, ...parsed });
+                                    showToast('Beállítások betöltve vágólapról');
+                                  } else {
+                                    showToast('Nincs érvényes HomeFrame mentés a vágólapon');
+                                  }
+                                } catch {
+                                  showToast('A tableten a Betöltés ablakba tudod beilleszteni');
+                                }
+                              }}
+                              className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
+                            >
+                              Betöltés (Import)
+                            </button>
+                          </div>
+                        </div>
+
                         {/* Verzió és eszköz információ */}
                         <div className="space-y-2 pt-1">
                           <div className="text-xs font-medium text-sky-400">
@@ -894,7 +975,7 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                               Aláírás: ✓ Saját fix kulcs — törlés nélküli frissítés aktív
                             </div>
                             <div className="text-xs text-slate-400">
-                              Eszköz: BMAX I9 Plus · Android 12 · Akku: 76%
+                              Tablet: {config.tabletName} · BMAX I9 Plus · Android 12 · Akku: 76%
                             </div>
                             <div className="text-xs font-mono text-slate-400 tabular-nums">
                               WebView motor: 131.0.6778 (WebRTC hardveres gyorsítás)

@@ -1,17 +1,17 @@
-# HomeFrame v1.1.1
+# HomeFrame v1.2.0
 
 Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (Android 8.0–15, BMAX I9 Plus és minden más Android tablet).
 
-## Fő funkciók (v1.1.1)
+## Fő funkciók (v1.2.0)
 - Valódi teljes képernyős (Immersive) mód helyi `http://` Home Assistant szerverhez is
 - Android 12–15 biztos automatikus indulás bootkor (Más appok felett engedély + opcionális Kezdőlap/Launcher mód + azonnali Wi-Fi figyelő)
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)
 - Külön kapcsolható HA felső fejléc és bal oldalsáv elrejtés
 - Hardveres videó-gyorsítás és Chrome-kompatibilis WebRTC kamerakép
-- HA → Tablet helyi távvezérlő szerver (csengőre felébred, megnyitja a kamerát, majd visszaugrik)
+- HA → Tablet helyi távvezérlő szerver (csengőre felébred, megnyitja a kamerát, állítható 15 mp–5 perc visszaugrási idővel)
 - Automatikus visszaugrás a főoldalra tétlenség után, napi hajnali csendes memória-frissítés, kijelző Zoom (70%–130%)
-- Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő
-- Opcionális elülső kamerás mozgásérzékelés, 20%–80% akku-védelmi HA Webhook és 1-gombos GitHub OTA frissítés
+- Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő (óramozgatással és akku %-kal)
+- Tablet elnevezés többtabletes 20%–80% akkuvédelemhez, 1-gombos beállítás mentés/átmásolás és GitHub OTA frissítés
 - Beépített, verziókövetett magyar felhasználói kézikönyv offline
 
 ## Törlés nélküli APK frissítések (egyszeri 1-kattintásos kulcsgenerálás)

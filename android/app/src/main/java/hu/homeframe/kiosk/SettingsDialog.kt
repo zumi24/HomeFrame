@@ -1,6 +1,8 @@
 package hu.homeframe.kiosk
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -69,7 +71,7 @@ object SettingsDialog {
             setPadding(0, dp(4), 0, 0)
         })
         titleBlock.addView(TextView(context).apply {
-            text = "Akku: $batteryLabel · ${Build.MANUFACTURER} ${Build.MODEL}"
+            text = "${prefs.tabletName} · Akku: $batteryLabel · ${Build.MANUFACTURER} ${Build.MODEL}"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12f
             setPadding(0, dp(2), 0, 0)
@@ -85,7 +87,8 @@ object SettingsDialog {
         root.addView(topRow)
 
         // 1. Kapcsolat szekció
-        addSectionTitle(context, root, "Home Assistant kapcsolat", ::dp)
+        addSectionTitle(context, root, "Home Assistant kapcsolat és tablet név", ::dp)
+        val tabletNameInput = addTextField(context, root, "Tablet neve (pl. eloszoba, nappali — többtabletes akkuvédelemhez)", prefs.tabletName, InputType.TYPE_CLASS_TEXT, ::dp)
         val urlInput = addTextField(context, root, "Home Assistant URL", prefs.haUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
 
         val quickRow = LinearLayout(context).apply {
@@ -248,6 +251,8 @@ object SettingsDialog {
 
         val swScreensaver = addSwitchRow(context, root, "Képernyőkímélő óra mód", "Tétlenség után sötét digitális óra", prefs.screensaverEnabled, ::dp)
         val saverMinInput = addTextField(context, root, "Képernyőkímélő késleltetés (perc)", prefs.screensaverMinutes.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val swPixelShift = addSwitchRow(context, root, "Képernyőkímélő óramozgatás (beégés ellen)", "Percenként pár millimétert finoman elmozdítja az órát", prefs.screensaverPixelShiftEnabled, ::dp)
+        val swSaverBattery = addSwitchRow(context, root, "Akku % megjelenítése a képernyőkímélőn", "Halványan kiírja a töltöttséget az óra alatt", prefs.screensaverShowBatteryEnabled, ::dp)
 
         val swMotion = addSwitchRow(context, root, "Elülső kamerás mozgásérzékelés", "Mozgásra felébreszti a képernyőkímélőt", prefs.motionWakeEnabled, ::dp)
         val motionSensSeek = addSliderRow(context, root, "Mozgás érzékenység", prefs.motionSensitivity, 95, "%", ::dp)
@@ -358,7 +363,29 @@ object SettingsDialog {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(4); bottomMargin = dp(10) })
 
-        // 6. Verzió és eszköz információ
+        // 6. Beállítások mentése és átmásolása tabletek között
+        addSectionTitle(context, root, "Beállítások mentése / átmásolása", ::dp)
+        val backupRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        val exportBtn = Button(context).apply {
+            text = "Mentés / megosztás"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+        }
+        val importBtn = Button(context).apply {
+            text = "Betöltés (Import)"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        backupRow.addView(exportBtn)
+        backupRow.addView(importBtn)
+        root.addView(backupRow)
+
+        // 7. Verzió és eszköz információ
         addSectionTitle(context, root, "Verzió és eszköz", ::dp)
         val versionCardBg = GradientDrawable().apply {
             setColor(Color.parseColor("#111827"))
@@ -418,7 +445,7 @@ object SettingsDialog {
             })
         }
         versionCard.addView(TextView(context).apply {
-            text = "Akkumulátor: $batteryLabel · Helyi IP: $tabletIp"
+            text = "Tablet: ${prefs.tabletName} · Akku: $batteryLabel · Helyi IP: $tabletIp"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
@@ -467,7 +494,74 @@ object SettingsDialog {
             dialog.dismiss()
             callbacks.onExitRequested()
         }
+        exportBtn.setOnClickListener {
+            val jsonText = prefs.exportToJson()
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("HomeFrame beállítások", jsonText))
+            Toast.makeText(context, "Beállítások vágólapra másolva!", Toast.LENGTH_SHORT).show()
+            try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "HomeFrame beállítások (${prefs.tabletName})")
+                    putExtra(Intent.EXTRA_TEXT, jsonText)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "HomeFrame beállítások küldése / mentése"))
+            } catch (_: Exception) {
+            }
+        }
+        importBtn.setOnClickListener {
+            val importBox = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(4))
+            }
+            val pasteInput = EditText(context).apply {
+                hint = "Illeszd be ide a másik tabletről mentett JSON szöveget..."
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.parseColor("#64748B"))
+                minLines = 5
+                maxLines = 9
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+            }
+            val pasteFromClipBtn = Button(context).apply {
+                text = "Beillesztés vágólapról"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#1E293B"))
+                setOnClickListener {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    if (clipText.isNotBlank()) {
+                        pasteInput.setText(clipText)
+                    } else {
+                        Toast.makeText(context, "A vágólap jelenleg üres", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            importBox.addView(pasteFromClipBtn)
+            importBox.addView(pasteInput)
+
+            AlertDialog.Builder(context)
+                .setTitle("Beállítások betöltése (Import)")
+                .setView(importBox)
+                .setNegativeButton("Mégse", null)
+                .setPositiveButton("Betöltés") { _, _ ->
+                    val ok = prefs.importFromJson(pasteInput.text.toString())
+                    if (ok) {
+                        Toast.makeText(
+                            context,
+                            "Beállítások betöltve! (Ha másik szobában van, ellenőrizd a Tablet nevét.)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        dialog.dismiss()
+                        callbacks.onSettingsSaved()
+                    } else {
+                        Toast.makeText(context, "Érvénytelen mentés — másold be a teljes szöveget!", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .show()
+        }
         saveBtn.setOnClickListener {
+            prefs.tabletName = tabletNameInput.text.toString().trim().ifEmpty { prefs.tabletName }
             prefs.haUrl = urlInput.text.toString().trim().ifEmpty { prefs.haUrl }
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
@@ -489,6 +583,8 @@ object SettingsDialog {
             prefs.nightBrightness = nightBrightSeek.progress.coerceAtLeast(1)
             prefs.screensaverEnabled = swScreensaver.isChecked
             prefs.screensaverMinutes = saverMinInput.text.toString().toIntOrNull() ?: prefs.screensaverMinutes
+            prefs.screensaverPixelShiftEnabled = swPixelShift.isChecked
+            prefs.screensaverShowBatteryEnabled = swSaverBattery.isChecked
             prefs.motionWakeEnabled = swMotion.isChecked
             prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
             prefs.remoteApiEnabled = swRemoteApi.isChecked

@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.1.1',
-  versionCode: 11,
+  versionName: '1.2.0',
+  versionCode: 12,
   releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
@@ -23,6 +23,7 @@ export const APP_META: AppMeta = {
 };
 
 export interface HomeFrameConfig {
+  tabletName: string;
   haUrl: string;
   immersiveMode: boolean;
   keepScreenOn: boolean;
@@ -48,6 +49,8 @@ export interface HomeFrameConfig {
   nightBrightness: number;
   screensaverEnabled: boolean;
   screensaverMinutes: number;
+  screensaverPixelShiftEnabled: boolean;
+  screensaverShowBatteryEnabled: boolean;
   motionWakeEnabled: boolean;
   motionSensitivity: number;
   batteryWebhookEnabled: boolean;
@@ -60,6 +63,7 @@ export interface HomeFrameConfig {
 }
 
 export const DEFAULT_CONFIG: HomeFrameConfig = {
+  tabletName: 'eloszoba',
   haUrl: 'http://192.168.1.50:8123',
   immersiveMode: true,
   keepScreenOn: true,
@@ -85,6 +89,8 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   nightBrightness: 8,
   screensaverEnabled: true,
   screensaverMinutes: 10,
+  screensaverPixelShiftEnabled: true,
+  screensaverShowBatteryEnabled: true,
   motionWakeEnabled: false,
   motionSensitivity: 55,
   batteryWebhookEnabled: false,
@@ -105,6 +111,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.2.0',
+    versionCode: 12,
+    date: '2026-12-24',
+    summary: 'Tablet elnevezés többtabletes 20–80% akkuvédelemhez, képernyőkímélő óramozgatás + akku %, és 1-gombos beállítás mentés/átmásolás',
+    changes: [
+      'Tablet elnevezés (pl. eloszoba, nappali): az akkumulátor HA Webhook mostantól elküldi a tablet_name mezőt is, így több BMAX tablet akkuját is külön-külön védheted 20%–80% között.',
+      'Képernyőkímélő fejlesztések (külön kapcsolhatók): finom óramozgatás (Pixel Shift) percenként a kijelző kíméléséért, és opcionális halvány akku % kijelzés a dátum alatt.',
+      'Beállítások mentése és átmásolása (Export / Import): 1 gombnyomással megosztható vagy vágólapra másolható az összes HomeFrame beállítás, és a másik tableten ugyanígy 1 lépésben betölthető.',
+      'Beépített offline kézikönyv (2 tabletes 20%–80% akkuvédelem HA YAML mintával) és verziótörténet frissítve v1.2.0-ra.',
+    ],
+  },
   {
     versionName: '1.1.1',
     versionCode: 11,
@@ -348,9 +366,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Percenként ellenőrzi az órát, és a megadott éjszakai idősávban (pl. 22:00–07:00) automatikusan lehúzza a kijelző fényerejét, reggel pedig visszaemeli.',
       },
       {
-        title: 'Képernyőkímélő óra mód',
+        title: 'Képernyőkímélő óra mód, óramozgatás és akku %',
         detail:
-          'Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Bármelyik érintésre (vagy mozgásra) azonnal visszaugrik a dashboard.',
+          'Tétlenség után egy sötét, szemet kímélő digitális óra nézetre vált. Külön kapcsolható a percenkénti finom óramozgatás (Pixel Shift a kijelző kíméléséért) és a halvány akkumulátor % kijelzés az óra alatt.',
       },
       {
         title: 'Elülső kamerás mozgásérzékelés',
@@ -358,9 +376,14 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Alacsony felbontású, takarékos képelemzéssel érzékeli, ha a tablet elé lépsz, és felébreszti a képernyőkímélőt. Első bekapcsoláskor kameraengedélyt kér.',
       },
       {
-        title: 'Akkumulátor-jelentés (HA Webhook)',
+        title: 'Tablet elnevezés és többtabletes akkumulátor-jelentés (HA Webhook)',
         detail:
-          'Rendszeres időközönként elküldi JSON-ben a tablet töltöttségi százalékát és töltési állapotát a Home Assistantnak a 20%–80%-os akkuvédelemhez.',
+          'Add meg a tablet nevét (pl. eloszoba, nappali) a rejtett menüben: a Webhook JSON-ben elküldi a tablet_name, battery és charging értékeket, így több fali tablet töltőjét is külön vezérelheted 20%–80% között.',
+      },
+      {
+        title: 'Beállítások mentése és átmásolása tabletek között (Export / Import)',
+        detail:
+          'A rejtett menü „Mentés / megosztás” gombjával vágólapra másolhatod vagy Quick Share / Bluetooth / e-mail segítségével átküldheted az összes beállításodat a másik tabletre, ahol a „Betöltés” gombbal egy lépésben visszaállítható.',
       },
     ],
   },
@@ -394,32 +417,49 @@ export const MANUAL_SECTIONS: ManualSection[] = [
   },
 ];
 
-export const HA_BATTERY_YAML = `# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)
-alias: "Fali tablet akkumulátor védelem (HomeFrame)"
-description: "20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét"
-trigger:
-  - platform: webhook
+export const HA_BATTERY_YAML = `# Home Assistant — Többtabletes 20%–80% akkuvédelem (HomeFrame v1.2.0+)
+# Mindkét tableten állítsd be a "Tablet neve" mezőt (pl. eloszoba és nappali) és ugyanazt a Webhook URL-t!
+alias: "Fali tabletek akkumulátor védelem (20%–80%)"
+description: "Külön vezérli az előszobai és nappali BMAX tablet okoskonnektorát a tablet_name alapján"
+triggers:
+  - trigger: webhook
     webhook_id: homeframe_battery
     allowed_methods:
       - POST
     local_only: true
-action:
+actions:
   - choose:
+      # 1. tablet: eloszoba
       - conditions:
           - condition: template
-            value_template: "{{ trigger.json.battery | int <= 20 }}"
+            value_template: "{{ trigger.json.tablet_name == 'eloszoba' and (trigger.json.battery | int) <= 20 }}"
         sequence:
-          - service: switch.turn_on
+          - action: switch.turn_on
             target:
-              entity_id: switch.fali_tablet_tolto
+              entity_id: switch.bmax_eloszoba_tolto
       - conditions:
           - condition: template
-            value_template: "{{ trigger.json.battery | int >= 80 }}"
+            value_template: "{{ trigger.json.tablet_name == 'eloszoba' and (trigger.json.battery | int) >= 80 }}"
         sequence:
-          - service: switch.turn_off
+          - action: switch.turn_off
             target:
-              entity_id: switch.fali_tablet_tolto
-mode: single`;
+              entity_id: switch.bmax_eloszoba_tolto
+      # 2. tablet: nappali
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.json.tablet_name == 'nappali' and (trigger.json.battery | int) <= 20 }}"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.bmax_nappali_tolto
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.json.tablet_name == 'nappali' and (trigger.json.battery | int) >= 80 }}"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.bmax_nappali_tolto
+mode: queued`;
 
 export const HA_DOORBELL_YAML = `# 1) Home Assistant configuration.yaml (1 vagy 2 tablethez — írd át az IP-címeket!):
 # A visszaugrási időt (15 mp – 5 perc) közvetlenül az egyes tabletek rejtett menüjében állíthatod!

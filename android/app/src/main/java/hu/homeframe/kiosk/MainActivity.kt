@@ -56,8 +56,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var watchdogBanner: TextView
     private lateinit var screensaverLayer: LinearLayout
+    private lateinit var screensaverContent: LinearLayout
     private lateinit var saverClockText: TextView
     private lateinit var saverDateText: TextView
+    private lateinit var saverBatteryText: TextView
+    private var lastShiftMinute = -1
 
     private val handler = Handler(Looper.getMainLooper())
     private var motionDetector: MotionDetector? = null
@@ -104,7 +107,7 @@ class MainActivity : AppCompatActivity() {
     private val batteryTicker = object : Runnable {
         override fun run() {
             if (prefs.batteryWebhookEnabled && prefs.batteryWebhookUrl.isNotBlank()) {
-                BatteryReporter.sendToWebhook(this@MainActivity, prefs.batteryWebhookUrl)
+                BatteryReporter.sendToWebhook(this@MainActivity, prefs.batteryWebhookUrl, prefs.tabletName)
             }
             val delayMs = prefs.batteryIntervalMin.coerceAtLeast(1) * 60_000L
             handler.postDelayed(this, delayMs)
@@ -267,7 +270,7 @@ class MainActivity : AppCompatActivity() {
             Gravity.BOTTOM
         ))
 
-        // Képernyőkímélő óra réteg
+        // Képernyőkímélő óra réteg (belső elmozdítható tartalommal a beégés ellen)
         screensaverLayer = LinearLayout(this).apply {
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL
@@ -275,6 +278,10 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#05070B"))
             isClickable = true
             setOnClickListener { wakeFromScreensaver() }
+        }
+        screensaverContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
         }
         saverClockText = TextView(this).apply {
             setTextColor(Color.parseColor("#E2E8F0"))
@@ -288,16 +295,25 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
+        saverBatteryText = TextView(this).apply {
+            setTextColor(Color.parseColor("#475569"))
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
         val saverHint = TextView(this).apply {
             text = "Érintsd meg a képernyőt a visszatéréshez"
             setTextColor(Color.parseColor("#334155"))
             textSize = 13f
             gravity = Gravity.CENTER
-            setPadding(0, dp(36), 0, 0)
+            setPadding(0, dp(30), 0, 0)
         }
-        screensaverLayer.addView(saverClockText)
-        screensaverLayer.addView(saverDateText)
-        screensaverLayer.addView(saverHint)
+        screensaverContent.addView(saverClockText)
+        screensaverContent.addView(saverDateText)
+        screensaverContent.addView(saverBatteryText)
+        screensaverContent.addView(saverHint)
+        screensaverLayer.addView(screensaverContent)
         root.addView(screensaverLayer, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
@@ -633,6 +649,38 @@ class MainActivity : AppCompatActivity() {
         val now = Date()
         saverClockText.text = SimpleDateFormat("HH:mm", Locale.forLanguageTag("hu")).format(now)
         saverDateText.text = SimpleDateFormat("yyyy. MMMM d., EEEE", Locale.forLanguageTag("hu")).format(now)
+
+        if (prefs.screensaverShowBatteryEnabled) {
+            val b = BatteryReporter.readBatteryState(this)
+            if (b.level >= 0) {
+                saverBatteryText.text = "Akku: ${b.level}%${if (b.charging) " · Töltés" else ""}"
+                saverBatteryText.visibility = View.VISIBLE
+            } else {
+                saverBatteryText.visibility = View.GONE
+            }
+        } else {
+            saverBatteryText.visibility = View.GONE
+        }
+
+        if (!prefs.screensaverPixelShiftEnabled) {
+            screensaverContent.translationX = 0f
+            screensaverContent.translationY = 0f
+            lastShiftMinute = -1
+        } else if (screensaverLayer.visibility == View.VISIBLE) {
+            val minute = Calendar.getInstance().get(Calendar.MINUTE)
+            if (minute != lastShiftMinute) {
+                lastShiftMinute = minute
+                val density = resources.displayMetrics.density
+                val angle = (minute % 12) * (Math.PI / 6.0)
+                val dx = (Math.cos(angle) * 28.0 * density).toFloat()
+                val dy = (Math.sin(angle) * 20.0 * density).toFloat()
+                screensaverContent.animate()
+                    .translationX(dx)
+                    .translationY(dy)
+                    .setDuration(750L)
+                    .start()
+            }
+        }
     }
 
     private fun checkScreensaverIdle() {
@@ -861,6 +909,7 @@ class MainActivity : AppCompatActivity() {
                     return JSONObject()
                         .put("ok", true)
                         .put("app", "HomeFrame")
+                        .put("tablet_name", prefs.tabletName)
                         .put("version", BuildConfig.VERSION_NAME)
                         .put("build", BuildConfig.VERSION_CODE)
                         .put("ip", LocalCommandServer.getLocalIpAddress())

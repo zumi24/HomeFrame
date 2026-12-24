@@ -109,6 +109,19 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Tablet neve (pl. eloszoba, nappali — többtabletes akkuvédelemhez)
+              </label>
+              <input
+                type="text"
+                value={config.tabletName}
+                onChange={(e) => update('tabletName', e.target.value)}
+                placeholder="eloszoba"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-sky-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Alapértelmezett Home Assistant URL
               </label>
               <input
@@ -342,20 +355,34 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                 onChange={(v) => update('screensaverEnabled', v)}
               />
               {config.screensaverEnabled && (
-                <div>
-                  <div className="flex justify-between text-xs text-slate-600 mb-1">
-                    <span>Tétlenségi idő</span>
-                    <span className="font-mono tabular-nums">
-                      {config.screensaverMinutes} perc
-                    </span>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-xs text-slate-600 mb-1">
+                      <span>Tétlenségi idő</span>
+                      <span className="font-mono tabular-nums">
+                        {config.screensaverMinutes} perc
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={60}
+                      value={config.screensaverMinutes}
+                      onChange={(e) => update('screensaverMinutes', Number(e.target.value))}
+                      className="w-full accent-sky-600"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={60}
-                    value={config.screensaverMinutes}
-                    onChange={(e) => update('screensaverMinutes', Number(e.target.value))}
-                    className="w-full accent-sky-600"
+                  <ConfigToggle
+                    label="Képernyőkímélő óramozgatás (beégés ellen)"
+                    description="Percenként finoman elmozdítja az órát a kijelző kíméléséért"
+                    checked={config.screensaverPixelShiftEnabled}
+                    onChange={(v) => update('screensaverPixelShiftEnabled', v)}
+                  />
+                  <ConfigToggle
+                    label="Akku % megjelenítése a képernyőkímélőn"
+                    description="Halványan kiírja a töltöttséget a dátum alatt"
+                    checked={config.screensaverShowBatteryEnabled}
+                    onChange={(v) => update('screensaverShowBatteryEnabled', v)}
                   />
                 </div>
               )}

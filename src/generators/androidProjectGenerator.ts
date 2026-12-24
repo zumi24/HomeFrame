@@ -431,10 +431,17 @@ dependencies {
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.getSharedPreferences("homeframe_prefs", Context.MODE_PRIVATE)
+
+    var tabletName: String
+        get() = sp.getString("tablet_name", "${escapeKotlinString(config.tabletName)}")
+            ?.trim()?.ifEmpty { "${escapeKotlinString(config.tabletName)}" }
+            ?: "${escapeKotlinString(config.tabletName)}"
+        set(value) = sp.edit().putString("tablet_name", value.trim().ifEmpty { "bmax_tablet" }).apply()
 
     var haUrl: String
         get() = sp.getString("ha_url", "${escapeKotlinString(config.haUrl)}") ?: "${escapeKotlinString(config.haUrl)}"
@@ -578,6 +585,107 @@ class Prefs(context: Context) {
     var remoteReturnHomeSeconds: Int
         get() = sp.getInt("remote_return_home_seconds", ${config.remoteReturnHomeSeconds}).coerceIn(15, 300)
         set(value) = sp.edit().putInt("remote_return_home_seconds", value.coerceIn(15, 300)).apply()
+
+    var screensaverPixelShiftEnabled: Boolean
+        get() = sp.getBoolean("screensaver_pixel_shift_enabled", ${config.screensaverPixelShiftEnabled})
+        set(value) = sp.edit().putBoolean("screensaver_pixel_shift_enabled", value).apply()
+
+    var screensaverShowBatteryEnabled: Boolean
+        get() = sp.getBoolean("screensaver_show_battery_enabled", ${config.screensaverShowBatteryEnabled})
+        set(value) = sp.edit().putBoolean("screensaver_show_battery_enabled", value).apply()
+
+    fun exportToJson(): String {
+        return JSONObject()
+            .put("app", "${APP_META.name}")
+            .put("version", BuildConfig.VERSION_NAME)
+            .put("tablet_name", tabletName)
+            .put("ha_url", haUrl)
+            .put("immersive_mode", immersiveMode)
+            .put("keep_screen_on", keepScreenOn)
+            .put("auto_start_on_boot", autoStartOnBoot)
+            .put("kiosk_launcher_mode", kioskLauncherMode)
+            .put("watchdog_enabled", watchdogEnabled)
+            .put("watchdog_timeout_sec", watchdogTimeoutSec)
+            .put("hide_ha_header", hideHaHeader)
+            .put("hide_ha_sidebar", hideHaSidebar)
+            .put("web_zoom_percent", webZoomPercent)
+            .put("auto_return_home_enabled", autoReturnHomeEnabled)
+            .put("auto_return_home_seconds", autoReturnHomeSeconds)
+            .put("daily_refresh_enabled", dailyRefreshEnabled)
+            .put("daily_refresh_hour", dailyRefreshHour)
+            .put("remote_api_enabled", remoteApiEnabled)
+            .put("remote_api_port", remoteApiPort)
+            .put("remote_api_token", remoteApiToken)
+            .put("remote_return_home_seconds", remoteReturnHomeSeconds)
+            .put("night_dim_enabled", nightDimEnabled)
+            .put("night_start_hour", nightStartHour)
+            .put("night_end_hour", nightEndHour)
+            .put("day_brightness", dayBrightness)
+            .put("night_brightness", nightBrightness)
+            .put("screensaver_enabled", screensaverEnabled)
+            .put("screensaver_minutes", screensaverMinutes)
+            .put("screensaver_pixel_shift_enabled", screensaverPixelShiftEnabled)
+            .put("screensaver_show_battery_enabled", screensaverShowBatteryEnabled)
+            .put("motion_wake_enabled", motionWakeEnabled)
+            .put("motion_sensitivity", motionSensitivity)
+            .put("battery_webhook_enabled", batteryWebhookEnabled)
+            .put("battery_webhook_url", batteryWebhookUrl)
+            .put("battery_interval_min", batteryIntervalMin)
+            .put("pin_enabled", pinEnabled)
+            .put("pin_code", pinCode)
+            .put("github_repo", githubRepo)
+            .put("auto_update_check_enabled", autoUpdateCheckEnabled)
+            .toString(2)
+    }
+
+    fun importFromJson(raw: String): Boolean {
+        return try {
+            val j = JSONObject(raw.trim())
+            if (!j.has("ha_url") && !j.has("immersive_mode") && !j.has("remote_api_port")) {
+                return false
+            }
+            if (j.has("tablet_name")) tabletName = j.optString("tablet_name", tabletName)
+            if (j.has("ha_url")) haUrl = j.optString("ha_url", haUrl)
+            if (j.has("immersive_mode")) immersiveMode = j.optBoolean("immersive_mode", immersiveMode)
+            if (j.has("keep_screen_on")) keepScreenOn = j.optBoolean("keep_screen_on", keepScreenOn)
+            if (j.has("auto_start_on_boot")) autoStartOnBoot = j.optBoolean("auto_start_on_boot", autoStartOnBoot)
+            if (j.has("kiosk_launcher_mode")) kioskLauncherMode = j.optBoolean("kiosk_launcher_mode", kioskLauncherMode)
+            if (j.has("watchdog_enabled")) watchdogEnabled = j.optBoolean("watchdog_enabled", watchdogEnabled)
+            if (j.has("watchdog_timeout_sec")) watchdogTimeoutSec = j.optInt("watchdog_timeout_sec", watchdogTimeoutSec)
+            if (j.has("hide_ha_header")) hideHaHeader = j.optBoolean("hide_ha_header", hideHaHeader)
+            if (j.has("hide_ha_sidebar")) hideHaSidebar = j.optBoolean("hide_ha_sidebar", hideHaSidebar)
+            if (j.has("web_zoom_percent")) webZoomPercent = j.optInt("web_zoom_percent", webZoomPercent)
+            if (j.has("auto_return_home_enabled")) autoReturnHomeEnabled = j.optBoolean("auto_return_home_enabled", autoReturnHomeEnabled)
+            if (j.has("auto_return_home_seconds")) autoReturnHomeSeconds = j.optInt("auto_return_home_seconds", autoReturnHomeSeconds)
+            if (j.has("daily_refresh_enabled")) dailyRefreshEnabled = j.optBoolean("daily_refresh_enabled", dailyRefreshEnabled)
+            if (j.has("daily_refresh_hour")) dailyRefreshHour = j.optInt("daily_refresh_hour", dailyRefreshHour)
+            if (j.has("remote_api_enabled")) remoteApiEnabled = j.optBoolean("remote_api_enabled", remoteApiEnabled)
+            if (j.has("remote_api_port")) remoteApiPort = j.optInt("remote_api_port", remoteApiPort)
+            if (j.has("remote_api_token")) remoteApiToken = j.optString("remote_api_token", remoteApiToken)
+            if (j.has("remote_return_home_seconds")) remoteReturnHomeSeconds = j.optInt("remote_return_home_seconds", remoteReturnHomeSeconds)
+            if (j.has("night_dim_enabled")) nightDimEnabled = j.optBoolean("night_dim_enabled", nightDimEnabled)
+            if (j.has("night_start_hour")) nightStartHour = j.optInt("night_start_hour", nightStartHour)
+            if (j.has("night_end_hour")) nightEndHour = j.optInt("night_end_hour", nightEndHour)
+            if (j.has("day_brightness")) dayBrightness = j.optInt("day_brightness", dayBrightness)
+            if (j.has("night_brightness")) nightBrightness = j.optInt("night_brightness", nightBrightness)
+            if (j.has("screensaver_enabled")) screensaverEnabled = j.optBoolean("screensaver_enabled", screensaverEnabled)
+            if (j.has("screensaver_minutes")) screensaverMinutes = j.optInt("screensaver_minutes", screensaverMinutes)
+            if (j.has("screensaver_pixel_shift_enabled")) screensaverPixelShiftEnabled = j.optBoolean("screensaver_pixel_shift_enabled", screensaverPixelShiftEnabled)
+            if (j.has("screensaver_show_battery_enabled")) screensaverShowBatteryEnabled = j.optBoolean("screensaver_show_battery_enabled", screensaverShowBatteryEnabled)
+            if (j.has("motion_wake_enabled")) motionWakeEnabled = j.optBoolean("motion_wake_enabled", motionWakeEnabled)
+            if (j.has("motion_sensitivity")) motionSensitivity = j.optInt("motion_sensitivity", motionSensitivity)
+            if (j.has("battery_webhook_enabled")) batteryWebhookEnabled = j.optBoolean("battery_webhook_enabled", batteryWebhookEnabled)
+            if (j.has("battery_webhook_url")) batteryWebhookUrl = j.optString("battery_webhook_url", batteryWebhookUrl)
+            if (j.has("battery_interval_min")) batteryIntervalMin = j.optInt("battery_interval_min", batteryIntervalMin)
+            if (j.has("pin_enabled")) pinEnabled = j.optBoolean("pin_enabled", pinEnabled)
+            if (j.has("pin_code")) pinCode = j.optString("pin_code", pinCode)
+            if (j.has("github_repo")) githubRepo = j.optString("github_repo", githubRepo)
+            if (j.has("auto_update_check_enabled")) autoUpdateCheckEnabled = j.optBoolean("auto_update_check_enabled", autoUpdateCheckEnabled)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 }
 `;
 
@@ -1227,6 +1335,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -1248,10 +1357,12 @@ object BatteryReporter {
         return BatteryState(pct, isCharging)
     }
 
-    fun sendToWebhook(context: Context, webhookUrl: String) {
+    fun sendToWebhook(context: Context, webhookUrl: String, tabletName: String) {
         if (webhookUrl.isBlank()) return
         val state = readBatteryState(context)
         if (state.level < 0) return
+
+        val safeName = tabletName.trim().ifEmpty { "bmax_tablet" }
 
         executor.execute {
             try {
@@ -1263,15 +1374,14 @@ object BatteryReporter {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
-                val payload = """
-                    {
-                      "battery": ${'$'}{state.level},
-                      "charging": ${'$'}{state.charging},
-                      "app": "${APP_META.name}",
-                      "version": "${'$'}{BuildConfig.VERSION_NAME}",
-                      "device": "${'$'}{Build.MANUFACTURER} ${'$'}{Build.MODEL}"
-                    }
-                """.trimIndent()
+                val payload = JSONObject()
+                    .put("tablet_name", safeName)
+                    .put("battery", state.level)
+                    .put("charging", state.charging)
+                    .put("app", "${APP_META.name}")
+                    .put("version", BuildConfig.VERSION_NAME)
+                    .put("device", "${'$'}{Build.MANUFACTURER} ${'$'}{Build.MODEL}")
+                    .toString()
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
                     writer.write(payload)
                     writer.flush()
@@ -1597,6 +1707,8 @@ object ManualDialog {
   files[`app/src/main/java/${pkgPath}/SettingsDialog.kt`] = `package ${pkg}
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -1665,7 +1777,7 @@ object SettingsDialog {
             setPadding(0, dp(4), 0, 0)
         })
         titleBlock.addView(TextView(context).apply {
-            text = "Akku: ${'$'}batteryLabel · ${'$'}{Build.MANUFACTURER} ${'$'}{Build.MODEL}"
+            text = "${'$'}{prefs.tabletName} · Akku: ${'$'}batteryLabel · ${'$'}{Build.MANUFACTURER} ${'$'}{Build.MODEL}"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12f
             setPadding(0, dp(2), 0, 0)
@@ -1681,7 +1793,8 @@ object SettingsDialog {
         root.addView(topRow)
 
         // 1. Kapcsolat szekció
-        addSectionTitle(context, root, "Home Assistant kapcsolat", ::dp)
+        addSectionTitle(context, root, "Home Assistant kapcsolat és tablet név", ::dp)
+        val tabletNameInput = addTextField(context, root, "Tablet neve (pl. eloszoba, nappali — többtabletes akkuvédelemhez)", prefs.tabletName, InputType.TYPE_CLASS_TEXT, ::dp)
         val urlInput = addTextField(context, root, "Home Assistant URL", prefs.haUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
 
         val quickRow = LinearLayout(context).apply {
@@ -1844,6 +1957,8 @@ object SettingsDialog {
 
         val swScreensaver = addSwitchRow(context, root, "Képernyőkímélő óra mód", "Tétlenség után sötét digitális óra", prefs.screensaverEnabled, ::dp)
         val saverMinInput = addTextField(context, root, "Képernyőkímélő késleltetés (perc)", prefs.screensaverMinutes.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val swPixelShift = addSwitchRow(context, root, "Képernyőkímélő óramozgatás (beégés ellen)", "Percenként pár millimétert finoman elmozdítja az órát", prefs.screensaverPixelShiftEnabled, ::dp)
+        val swSaverBattery = addSwitchRow(context, root, "Akku % megjelenítése a képernyőkímélőn", "Halványan kiírja a töltöttséget az óra alatt", prefs.screensaverShowBatteryEnabled, ::dp)
 
         val swMotion = addSwitchRow(context, root, "Elülső kamerás mozgásérzékelés", "Mozgásra felébreszti a képernyőkímélőt", prefs.motionWakeEnabled, ::dp)
         val motionSensSeek = addSliderRow(context, root, "Mozgás érzékenység", prefs.motionSensitivity, 95, "%", ::dp)
@@ -1954,7 +2069,29 @@ object SettingsDialog {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(4); bottomMargin = dp(10) })
 
-        // 6. Verzió és eszköz információ
+        // 6. Beállítások mentése és átmásolása tabletek között
+        addSectionTitle(context, root, "Beállítások mentése / átmásolása", ::dp)
+        val backupRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        val exportBtn = Button(context).apply {
+            text = "Mentés / megosztás"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+        }
+        val importBtn = Button(context).apply {
+            text = "Betöltés (Import)"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        backupRow.addView(exportBtn)
+        backupRow.addView(importBtn)
+        root.addView(backupRow)
+
+        // 7. Verzió és eszköz információ
         addSectionTitle(context, root, "Verzió és eszköz", ::dp)
         val versionCardBg = GradientDrawable().apply {
             setColor(Color.parseColor("#111827"))
@@ -2014,7 +2151,7 @@ object SettingsDialog {
             })
         }
         versionCard.addView(TextView(context).apply {
-            text = "Akkumulátor: ${'$'}batteryLabel · Helyi IP: ${'$'}tabletIp"
+            text = "Tablet: ${'$'}{prefs.tabletName} · Akku: ${'$'}batteryLabel · Helyi IP: ${'$'}tabletIp"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
@@ -2063,7 +2200,74 @@ object SettingsDialog {
             dialog.dismiss()
             callbacks.onExitRequested()
         }
+        exportBtn.setOnClickListener {
+            val jsonText = prefs.exportToJson()
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("HomeFrame beállítások", jsonText))
+            Toast.makeText(context, "Beállítások vágólapra másolva!", Toast.LENGTH_SHORT).show()
+            try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "HomeFrame beállítások (${'$'}{prefs.tabletName})")
+                    putExtra(Intent.EXTRA_TEXT, jsonText)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "HomeFrame beállítások küldése / mentése"))
+            } catch (_: Exception) {
+            }
+        }
+        importBtn.setOnClickListener {
+            val importBox = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(4))
+            }
+            val pasteInput = EditText(context).apply {
+                hint = "Illeszd be ide a másik tabletről mentett JSON szöveget..."
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.parseColor("#64748B"))
+                minLines = 5
+                maxLines = 9
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+            }
+            val pasteFromClipBtn = Button(context).apply {
+                text = "Beillesztés vágólapról"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#1E293B"))
+                setOnClickListener {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    if (clipText.isNotBlank()) {
+                        pasteInput.setText(clipText)
+                    } else {
+                        Toast.makeText(context, "A vágólap jelenleg üres", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            importBox.addView(pasteFromClipBtn)
+            importBox.addView(pasteInput)
+
+            AlertDialog.Builder(context)
+                .setTitle("Beállítások betöltése (Import)")
+                .setView(importBox)
+                .setNegativeButton("Mégse", null)
+                .setPositiveButton("Betöltés") { _, _ ->
+                    val ok = prefs.importFromJson(pasteInput.text.toString())
+                    if (ok) {
+                        Toast.makeText(
+                            context,
+                            "Beállítások betöltve! (Ha másik szobában van, ellenőrizd a Tablet nevét.)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        dialog.dismiss()
+                        callbacks.onSettingsSaved()
+                    } else {
+                        Toast.makeText(context, "Érvénytelen mentés — másold be a teljes szöveget!", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .show()
+        }
         saveBtn.setOnClickListener {
+            prefs.tabletName = tabletNameInput.text.toString().trim().ifEmpty { prefs.tabletName }
             prefs.haUrl = urlInput.text.toString().trim().ifEmpty { prefs.haUrl }
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
@@ -2085,6 +2289,8 @@ object SettingsDialog {
             prefs.nightBrightness = nightBrightSeek.progress.coerceAtLeast(1)
             prefs.screensaverEnabled = swScreensaver.isChecked
             prefs.screensaverMinutes = saverMinInput.text.toString().toIntOrNull() ?: prefs.screensaverMinutes
+            prefs.screensaverPixelShiftEnabled = swPixelShift.isChecked
+            prefs.screensaverShowBatteryEnabled = swSaverBattery.isChecked
             prefs.motionWakeEnabled = swMotion.isChecked
             prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
             prefs.remoteApiEnabled = swRemoteApi.isChecked
@@ -2338,8 +2544,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var watchdogBanner: TextView
     private lateinit var screensaverLayer: LinearLayout
+    private lateinit var screensaverContent: LinearLayout
     private lateinit var saverClockText: TextView
     private lateinit var saverDateText: TextView
+    private lateinit var saverBatteryText: TextView
+    private var lastShiftMinute = -1
 
     private val handler = Handler(Looper.getMainLooper())
     private var motionDetector: MotionDetector? = null
@@ -2386,7 +2595,7 @@ class MainActivity : AppCompatActivity() {
     private val batteryTicker = object : Runnable {
         override fun run() {
             if (prefs.batteryWebhookEnabled && prefs.batteryWebhookUrl.isNotBlank()) {
-                BatteryReporter.sendToWebhook(this@MainActivity, prefs.batteryWebhookUrl)
+                BatteryReporter.sendToWebhook(this@MainActivity, prefs.batteryWebhookUrl, prefs.tabletName)
             }
             val delayMs = prefs.batteryIntervalMin.coerceAtLeast(1) * 60_000L
             handler.postDelayed(this, delayMs)
@@ -2549,7 +2758,7 @@ class MainActivity : AppCompatActivity() {
             Gravity.BOTTOM
         ))
 
-        // Képernyőkímélő óra réteg
+        // Képernyőkímélő óra réteg (belső elmozdítható tartalommal a beégés ellen)
         screensaverLayer = LinearLayout(this).apply {
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL
@@ -2557,6 +2766,10 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#05070B"))
             isClickable = true
             setOnClickListener { wakeFromScreensaver() }
+        }
+        screensaverContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
         }
         saverClockText = TextView(this).apply {
             setTextColor(Color.parseColor("#E2E8F0"))
@@ -2570,16 +2783,25 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
+        saverBatteryText = TextView(this).apply {
+            setTextColor(Color.parseColor("#475569"))
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
         val saverHint = TextView(this).apply {
             text = "Érintsd meg a képernyőt a visszatéréshez"
             setTextColor(Color.parseColor("#334155"))
             textSize = 13f
             gravity = Gravity.CENTER
-            setPadding(0, dp(36), 0, 0)
+            setPadding(0, dp(30), 0, 0)
         }
-        screensaverLayer.addView(saverClockText)
-        screensaverLayer.addView(saverDateText)
-        screensaverLayer.addView(saverHint)
+        screensaverContent.addView(saverClockText)
+        screensaverContent.addView(saverDateText)
+        screensaverContent.addView(saverBatteryText)
+        screensaverContent.addView(saverHint)
+        screensaverLayer.addView(screensaverContent)
         root.addView(screensaverLayer, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
@@ -2915,6 +3137,38 @@ class MainActivity : AppCompatActivity() {
         val now = Date()
         saverClockText.text = SimpleDateFormat("HH:mm", Locale.forLanguageTag("hu")).format(now)
         saverDateText.text = SimpleDateFormat("yyyy. MMMM d., EEEE", Locale.forLanguageTag("hu")).format(now)
+
+        if (prefs.screensaverShowBatteryEnabled) {
+            val b = BatteryReporter.readBatteryState(this)
+            if (b.level >= 0) {
+                saverBatteryText.text = "Akku: ${'$'}{b.level}%${'$'}{if (b.charging) " · Töltés" else ""}"
+                saverBatteryText.visibility = View.VISIBLE
+            } else {
+                saverBatteryText.visibility = View.GONE
+            }
+        } else {
+            saverBatteryText.visibility = View.GONE
+        }
+
+        if (!prefs.screensaverPixelShiftEnabled) {
+            screensaverContent.translationX = 0f
+            screensaverContent.translationY = 0f
+            lastShiftMinute = -1
+        } else if (screensaverLayer.visibility == View.VISIBLE) {
+            val minute = Calendar.getInstance().get(Calendar.MINUTE)
+            if (minute != lastShiftMinute) {
+                lastShiftMinute = minute
+                val density = resources.displayMetrics.density
+                val angle = (minute % 12) * (Math.PI / 6.0)
+                val dx = (Math.cos(angle) * 28.0 * density).toFloat()
+                val dy = (Math.sin(angle) * 20.0 * density).toFloat()
+                screensaverContent.animate()
+                    .translationX(dx)
+                    .translationY(dy)
+                    .setDuration(750L)
+                    .start()
+            }
+        }
     }
 
     private fun checkScreensaverIdle() {
@@ -3143,6 +3397,7 @@ class MainActivity : AppCompatActivity() {
                     return JSONObject()
                         .put("ok", true)
                         .put("app", "${APP_META.name}")
+                        .put("tablet_name", prefs.tabletName)
                         .put("version", BuildConfig.VERSION_NAME)
                         .put("build", BuildConfig.VERSION_CODE)
                         .put("ip", LocalCommandServer.getLocalIpAddress())
@@ -3320,10 +3575,10 @@ Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (And
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)
 - Külön kapcsolható HA felső fejléc és bal oldalsáv elrejtés
 - Hardveres videó-gyorsítás és Chrome-kompatibilis WebRTC kamerakép
-- HA → Tablet helyi távvezérlő szerver (csengőre felébred, megnyitja a kamerát, majd visszaugrik)
+- HA → Tablet helyi távvezérlő szerver (csengőre felébred, megnyitja a kamerát, állítható 15 mp–5 perc visszaugrási idővel)
 - Automatikus visszaugrás a főoldalra tétlenség után, napi hajnali csendes memória-frissítés, kijelző Zoom (70%–130%)
-- Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő
-- Opcionális elülső kamerás mozgásérzékelés, 20%–80% akku-védelmi HA Webhook és 1-gombos GitHub OTA frissítés
+- Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő (óramozgatással és akku %-kal)
+- Tablet elnevezés többtabletes 20%–80% akkuvédelemhez, 1-gombos beállítás mentés/átmásolás és GitHub OTA frissítés
 - Beépített, verziókövetett magyar felhasználói kézikönyv offline
 
 ## Törlés nélküli APK frissítések (egyszeri 1-kattintásos kulcsgenerálás)

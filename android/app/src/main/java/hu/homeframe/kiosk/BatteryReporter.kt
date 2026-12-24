@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,10 +27,12 @@ object BatteryReporter {
         return BatteryState(pct, isCharging)
     }
 
-    fun sendToWebhook(context: Context, webhookUrl: String) {
+    fun sendToWebhook(context: Context, webhookUrl: String, tabletName: String) {
         if (webhookUrl.isBlank()) return
         val state = readBatteryState(context)
         if (state.level < 0) return
+
+        val safeName = tabletName.trim().ifEmpty { "bmax_tablet" }
 
         executor.execute {
             try {
@@ -41,15 +44,14 @@ object BatteryReporter {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
-                val payload = """
-                    {
-                      "battery": ${state.level},
-                      "charging": ${state.charging},
-                      "app": "HomeFrame",
-                      "version": "${BuildConfig.VERSION_NAME}",
-                      "device": "${Build.MANUFACTURER} ${Build.MODEL}"
-                    }
-                """.trimIndent()
+                val payload = JSONObject()
+                    .put("tablet_name", safeName)
+                    .put("battery", state.level)
+                    .put("charging", state.charging)
+                    .put("app", "HomeFrame")
+                    .put("version", BuildConfig.VERSION_NAME)
+                    .put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+                    .toString()
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
                     writer.write(payload)
                     writer.flush()
