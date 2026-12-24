@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   BatteryCharging,
+  Bell,
   BookOpen,
   Camera,
   Check,
   Clock,
+  Cpu,
+  Download,
   Eye,
   Home,
   Lightbulb,
@@ -15,6 +18,7 @@ import {
   RefreshCw,
   RotateCw,
   Settings,
+  Shield,
   Sun,
   Thermometer,
   Trash2,
@@ -44,6 +48,9 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
   const [screensaverActive, setScreensaverActive] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<'settings' | 'manual'>('settings');
+  const [settingsSection, setSettingsSection] = useState<
+    'basic' | 'display' | 'remote' | 'system' | 'battery' | 'update'
+  >('basic');
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
@@ -622,370 +629,697 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
               </div>
             )}
 
-            {/* Rejtett Admin Menü (valódi működő Android előnézet) */}
-            {menuOpen && (
-              <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-5">
-                <div className="w-full h-full max-w-2xl bg-[#0B1220] border border-slate-700/90 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
-                  {/* Menü fejléc */}
-                  <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div>
-                      <div className="text-sm font-semibold text-white">
-                        {APP_META.name} Rejtett Menü
-                      </div>
-                      <div className="text-xs font-mono font-semibold text-sky-400 tabular-nums mt-0.5">
-                        Verzió: v{APP_META.versionName} (build {APP_META.versionCode})
-                      </div>
-                      <div className="text-[11px] text-slate-400 tabular-nums">
-                        {config.tabletName} · Akku: 76% · BMAX I9 Plus (Android 12)
-                      </div>
-                    </div>
+            {/* Rejtett Admin Menü (valódi működő Android előnézet — 6 almenüs tablet elrendezés) */}
+            {menuOpen && (() => {
+              const formatSec = (sec: number) =>
+                sec < 60
+                  ? `${sec} mp`
+                  : sec % 60 === 0
+                    ? `${sec / 60} perc`
+                    : `${Math.floor(sec / 60)} p ${sec % 60} mp`;
 
-                    <div className="flex items-center gap-1.5">
-                      <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
-                        <button
-                          type="button"
-                          onClick={() => setMenuTab('settings')}
-                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                            menuTab === 'settings'
-                              ? 'bg-sky-500 text-slate-950'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          Kapcsolók
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMenuTab('manual')}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                            menuTab === 'manual'
-                              ? 'bg-sky-500 text-slate-950'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <BookOpen className="w-3 h-3" />
-                          Kézikönyv
-                        </button>
-                      </div>
+              const navItems = [
+                {
+                  id: 'basic' as const,
+                  label: 'Alap & Felület',
+                  meta: `Zoom ${config.webZoomPercent}%`,
+                  Icon: Home,
+                },
+                {
+                  id: 'display' as const,
+                  label: 'Kijelző & Kímélő',
+                  meta: `${config.nightDimEnabled ? 'Ütemezett' : 'Rendszer'} · ${config.screensaverEnabled ? `${config.screensaverMinutes} p` : 'Ki'}`,
+                  Icon: Sun,
+                },
+                {
+                  id: 'remote' as const,
+                  label: 'Csengő & Távvezérlés',
+                  meta: config.remoteApiEnabled
+                    ? `:${config.remoteApiPort} · ${formatSec(config.remoteReturnHomeSeconds)}`
+                    : 'Kikapcsolva',
+                  Icon: Bell,
+                },
+                {
+                  id: 'system' as const,
+                  label: 'Rendszer & Indulás',
+                  meta: `${config.kioskLauncherMode ? 'Kiosk' : 'Normál'} · ${config.watchdogEnabled ? 'Watchdog' : 'Kézi'}`,
+                  Icon: Cpu,
+                },
+                {
+                  id: 'battery' as const,
+                  label: 'Akku & PIN',
+                  meta: `${config.batteryWebhookEnabled ? 'Webhook Be' : 'Helyi'} · ${config.pinEnabled ? 'PIN Be' : 'PIN Ki'}`,
+                  Icon: Shield,
+                },
+                {
+                  id: 'update' as const,
+                  label: 'Frissítés & Mentés',
+                  meta: `v${APP_META.versionName} · Export/Import`,
+                  Icon: Download,
+                },
+              ];
 
-                      <button
-                        type="button"
-                        onClick={() => setMenuOpen(false)}
-                        aria-label="Menü bezárása"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Menü tartalom */}
-                  <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                    {menuTab === 'settings' ? (
-                      <>
-                        {/* Tablet név és URL */}
-                        <div className="space-y-2.5">
-                          <label className="block text-xs font-medium text-sky-400">
-                            Tablet neve (pl. eloszoba, nappali)
-                          </label>
-                          <input
-                            type="text"
-                            value={config.tabletName}
-                            onChange={(e) => updateField('tabletName', e.target.value)}
-                            placeholder="eloszoba"
-                            className="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
-                          />
-                          <label className="block text-xs font-medium text-sky-400 pt-1">
-                            Home Assistant URL
-                          </label>
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <input
-                              type="text"
-                              value={config.haUrl}
-                              onChange={(e) => updateField('haUrl', e.target.value)}
-                              className="flex-1 px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
-                            />
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setMenuOpen(false);
-                                  showToast('Dashboard újratöltve');
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 whitespace-nowrap cursor-pointer"
-                              >
-                                <RefreshCw className="w-3.5 h-3.5" />
-                                Újratöltés
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setMenuOpen(false);
-                                  showToast('WebView cache törölve');
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 whitespace-nowrap cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Cache
-                              </button>
-                            </div>
-                          </div>
+              return (
+                <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-2.5 sm:p-4">
+                  <div className="w-full h-full max-w-[820px] bg-[#0B1220] border border-slate-700/90 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+                    {/* Fix felső fejléc */}
+                    <div className="px-4 sm:px-5 py-3 border-b border-slate-800 bg-[#0D1525] flex items-center justify-between gap-3 shrink-0">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white truncate">
+                            {APP_META.name} Rejtett Menü
+                          </span>
+                          <span className="text-[11px] font-mono font-semibold text-sky-400 tabular-nums shrink-0">
+                            v{APP_META.versionName} (build {APP_META.versionCode})
+                          </span>
                         </div>
-
-                        {/* Kapcsolók listája */}
-                        <div className="space-y-2">
-                          <div className="text-xs font-medium text-sky-400">
-                            Funkció kapcsolók (élőben hatnak a szimulátorra)
-                          </div>
-
-                          <TabletToggleRow
-                            title="Teljes képernyős (Immersive) mód"
-                            subtitle="Android állapotsáv és alsó gombok elrejtése"
-                            checked={config.immersiveMode}
-                            onChange={(v) => updateField('immersiveMode', v)}
-                          />
-                          <TabletToggleRow
-                            title="Kijelző folyamatos ébrentartása"
-                            subtitle="A tablet nem zár le tétlenség esetén"
-                            checked={config.keepScreenOn}
-                            onChange={(v) => updateField('keepScreenOn', v)}
-                          />
-                          <TabletToggleRow
-                            title="Automatikus indulás bootkor"
-                            subtitle="Áramszünet után 3 mp késleltetéssel elindul"
-                            checked={config.autoStartOnBoot}
-                            onChange={(v) => updateField('autoStartOnBoot', v)}
-                          />
-                          <TabletToggleRow
-                            title="Kezdőlap (Kiosk Launcher) mód"
-                            subtitle="Legbiztosabb Android 12 boot: alapértelmezett kezdőképernyő"
-                            checked={config.kioskLauncherMode}
-                            onChange={(v) => updateField('kioskLauncherMode', v)}
-                          />
-                          <TabletToggleRow
-                            title="HA felső fejléc elrejtése"
-                            subtitle="Eltünteti a HA felső sávját (mély Shadow DOM)"
-                            checked={config.hideHaHeader}
-                            onChange={(v) => updateField('hideHaHeader', v)}
-                          />
-                          <TabletToggleRow
-                            title="HA bal oldalsáv elrejtése"
-                            subtitle="Eltünteti a HA oldalsó menüjét és menügombját"
-                            checked={config.hideHaSidebar}
-                            onChange={(v) => updateField('hideHaSidebar', v)}
-                          />
-                          <TabletToggleRow
-                            title="Watchdog (öngyógyítás)"
-                            subtitle={`Hiba esetén automatikus újratöltés (${config.watchdogTimeoutSec} mp)`}
-                            checked={config.watchdogEnabled}
-                            onChange={(v) => updateField('watchdogEnabled', v)}
-                          />
-                          <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-white">Kijelző nagyítás (Zoom)</span>
-                              <span className="font-mono text-sky-400 tabular-nums">
-                                {config.webZoomPercent}%
-                              </span>
-                            </div>
-                            <input
-                              type="range"
-                              min={70}
-                              max={130}
-                              step={5}
-                              value={config.webZoomPercent}
-                              onChange={(e) => updateField('webZoomPercent', Number(e.target.value))}
-                              className="w-full accent-sky-500 cursor-pointer"
-                            />
-                          </div>
-                          <TabletToggleRow
-                            title="Automatikus visszaugrás a főoldalra"
-                            subtitle={`${config.autoReturnHomeSeconds} mp tétlenség után vissza a fő HA oldalra`}
-                            checked={config.autoReturnHomeEnabled}
-                            onChange={(v) => updateField('autoReturnHomeEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Napi hajnali csendes memória-frissítés"
-                            subtitle={`Naponta egyszer ${String(config.dailyRefreshHour).padStart(2, '0')}:00 órakor tétlenségkor`}
-                            checked={config.dailyRefreshEnabled}
-                            onChange={(v) => updateField('dailyRefreshEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="HA → Tablet távvezérlés (csengő kamera)"
-                            subtitle={`Helyi szerver :${config.remoteApiPort} (/open, /home, /wake)`}
-                            checked={config.remoteApiEnabled}
-                            onChange={(v) => updateField('remoteApiEnabled', v)}
-                          />
-                          <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-white">
-                                Csengő / kamera nyitva tartási idő
-                              </span>
-                              <span className="font-mono text-sky-400 tabular-nums">
-                                {config.remoteReturnHomeSeconds < 60
-                                  ? `${config.remoteReturnHomeSeconds} mp`
-                                  : config.remoteReturnHomeSeconds % 60 === 0
-                                    ? `${config.remoteReturnHomeSeconds / 60} perc`
-                                    : `${Math.floor(config.remoteReturnHomeSeconds / 60)} p ${config.remoteReturnHomeSeconds % 60} mp`}
-                              </span>
-                            </div>
-                            <input
-                              type="range"
-                              min={15}
-                              max={300}
-                              step={15}
-                              value={config.remoteReturnHomeSeconds}
-                              onChange={(e) =>
-                                updateField('remoteReturnHomeSeconds', Number(e.target.value))
-                              }
-                              className="w-full accent-sky-500 cursor-pointer"
-                            />
-                          </div>
-                          <TabletToggleRow
-                            title="Éjszakai fényerő-ütemezés"
-                            subtitle={`${config.nightStartHour}:00–${config.nightEndHour}:00 között ${config.nightBrightness}%, nappal ${config.dayBrightness}%`}
-                            checked={config.nightDimEnabled}
-                            onChange={(v) => updateField('nightDimEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Képernyőkímélő óra mód"
-                            subtitle={`${config.screensaverMinutes} perc tétlenség után sötét óra`}
-                            checked={config.screensaverEnabled}
-                            onChange={(v) => updateField('screensaverEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Képernyőkímélő óramozgatás (beégés ellen)"
-                            subtitle="Percenként pár millimétert finoman elmozdítja az órát"
-                            checked={config.screensaverPixelShiftEnabled}
-                            onChange={(v) => updateField('screensaverPixelShiftEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Akku % megjelenítése a képernyőkímélőn"
-                            subtitle="Halványan kiírja a töltöttséget az óra alatt"
-                            checked={config.screensaverShowBatteryEnabled}
-                            onChange={(v) => updateField('screensaverShowBatteryEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Elülső kamerás mozgásérzékelés"
-                            subtitle={`Érzékenység: ${config.motionSensitivity}%`}
-                            checked={config.motionWakeEnabled}
-                            onChange={(v) => updateField('motionWakeEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="Akkumulátor-jelentés (HA Webhook)"
-                            subtitle={`Küldés ${config.batteryIntervalMin} percenként (20–80% védelemhez)`}
-                            checked={config.batteryWebhookEnabled}
-                            onChange={(v) => updateField('batteryWebhookEnabled', v)}
-                          />
-                          <TabletToggleRow
-                            title="PIN-kód védelem a menühöz"
-                            subtitle={`Kód: ${config.pinCode}`}
-                            checked={config.pinEnabled}
-                            onChange={(v) => updateField('pinEnabled', v)}
-                          />
+                        <div className="text-[11px] text-slate-400 tabular-nums truncate mt-0.5">
+                          {config.tabletName} · IP: 192.168.1.50 · Akku: 76% · BMAX I9 Plus
                         </div>
+                      </div>
 
-                        {/* GitHub OTA Frissítés szekció */}
-                        <div className="space-y-2.5 pt-1">
-                          <div className="text-xs font-medium text-sky-400">
-                            Frissítés (GitHub OTA)
-                          </div>
-                          <input
-                            type="text"
-                            value={config.githubRepo}
-                            onChange={(e) => updateField('githubRepo', e.target.value)}
-                            placeholder="GitHub repó (pl. felhasznalo/homeframe)"
-                            className="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
-                          />
-                          <TabletToggleRow
-                            title="Automatikus frissítés keresése induláskor"
-                            subtitle="Értesít, ha újabb GitHub Release kiadás jelent meg"
-                            checked={config.autoUpdateCheckEnabled}
-                            onChange={(v) => updateField('autoUpdateCheckEnabled', v)}
-                          />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
                           <button
                             type="button"
-                            onClick={() =>
-                              showToast(
-                                config.githubRepo.trim()
-                                  ? `GitHub (${config.githubRepo.trim()}): Naprakész (v${APP_META.versionName})`
-                                  : 'Add meg a GitHub repó nevét (pl. felhasznalo/homeframe)'
-                              )
-                            }
-                            className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                            onClick={() => setMenuTab('settings')}
+                            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                              menuTab === 'settings'
+                                ? 'bg-sky-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
                           >
-                            Frissítés keresése most (GitHub)
+                            Beállítások
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMenuTab('manual')}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                              menuTab === 'manual'
+                                ? 'bg-sky-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            <BookOpen className="w-3 h-3" />
+                            Kézikönyv
                           </button>
                         </div>
 
-                        {/* Beállítások mentése / átmásolása */}
-                        <div className="space-y-2 pt-1">
-                          <div className="text-xs font-medium text-sky-400">
-                            Beállítások mentése / átmásolása
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
-                                  showToast('Beállítások JSON vágólapra másolva');
-                                } catch {
-                                  showToast('Beállítások mentve');
-                                }
-                              }}
-                              className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
-                            >
-                              Mentés / megosztás
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  const txt = await navigator.clipboard.readText();
-                                  const parsed = JSON.parse(txt);
-                                  if (parsed && typeof parsed.haUrl === 'string') {
-                                    onChangeConfig({ ...config, ...parsed });
-                                    showToast('Beállítások betöltve vágólapról');
-                                  } else {
-                                    showToast('Nincs érvényes HomeFrame mentés a vágólapon');
-                                  }
-                                } catch {
-                                  showToast('A tableten a Betöltés ablakba tudod beilleszteni');
-                                }
-                              }}
-                              className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
-                            >
-                              Betöltés (Import)
-                            </button>
-                          </div>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMenuOpen(false)}
+                          aria-label="Menü bezárása"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
 
-                        {/* Verzió és eszköz információ */}
-                        <div className="space-y-2 pt-1">
-                          <div className="text-xs font-medium text-sky-400">
-                            Verzió és eszköz
-                          </div>
-                          <div className="p-3.5 rounded-xl bg-[#111827] border border-sky-900/70 space-y-1 text-left">
-                            <div className="text-sm font-mono font-semibold text-sky-400 tabular-nums">
-                              {APP_META.name} v{APP_META.versionName} (build {APP_META.versionCode})
-                            </div>
-                            <div className="text-xs text-slate-300 tabular-nums">
-                              Kiadás dátuma: {APP_META.releaseDate}
-                            </div>
-                            <div className="text-xs text-emerald-400">
-                              Aláírás: ✓ Saját fix kulcs — törlés nélküli frissítés aktív
-                            </div>
-                            <div className="text-xs text-slate-400">
-                              Tablet: {config.tabletName} · BMAX I9 Plus · Android 12 · Akku: 76%
-                            </div>
-                            <div className="text-xs font-mono text-slate-400 tabular-nums">
-                              WebView motor: 131.0.6778 (WebRTC hardveres gyorsítás)
-                            </div>
-                          </div>
+                    {/* Középső tartalom: 2-oszlopos almenü elrendezés (fekvőben bal sáv, állóban felső fülek) */}
+                    {menuTab === 'settings' ? (
+                      <div
+                        className={`flex-1 min-h-0 flex ${
+                          orientation === 'landscape' ? 'flex-row' : 'flex-col'
+                        }`}
+                      >
+                        {/* 6 almenü navigáció */}
+                        {orientation === 'landscape' ? (
+                          <nav
+                            aria-label="Rejtett menü almenük"
+                            className="w-48 shrink-0 border-r border-slate-800 bg-[#0D1525]/80 p-2 space-y-1 overflow-y-auto"
+                          >
+                            {navItems.map(({ id, label, meta, Icon }) => {
+                              const active = settingsSection === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => setSettingsSection(id)}
+                                  className={`w-full text-left px-2.5 py-2 rounded-xl transition-colors cursor-pointer border ${
+                                    active
+                                      ? 'bg-sky-500/15 border-sky-500/40 text-white'
+                                      : 'bg-transparent border-transparent text-slate-300 hover:bg-slate-800/60'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Icon
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        active ? 'text-sky-400' : 'text-slate-400'
+                                      }`}
+                                    />
+                                    <span className="text-xs font-semibold truncate">{label}</span>
+                                  </div>
+                                  <div
+                                    className={`text-[10px] font-mono truncate mt-0.5 pl-5.5 tabular-nums ${
+                                      active ? 'text-sky-300/90' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {meta}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </nav>
+                        ) : (
+                          <nav
+                            aria-label="Rejtett menü almenük"
+                            className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-slate-800 bg-[#0D1525]/80 shrink-0"
+                          >
+                            {navItems.map(({ id, label, Icon }) => {
+                              const active = settingsSection === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => setSettingsSection(id)}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                                    active
+                                      ? 'bg-sky-500/20 border-sky-500/50 text-sky-300'
+                                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                  }`}
+                                >
+                                  <Icon className="w-3 h-3" />
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </nav>
+                        )}
+
+                        {/* Jobb oldali tartalmi panel (csak az aktív almenü elemei) */}
+                        <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 space-y-3 text-left">
+                          {settingsSection === 'basic' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Alap & Felület</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  Tablet elnevezés, Home Assistant cím, HA sávok elrejtése, nagyítás és visszaugrás.
+                                </p>
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 space-y-2.5">
+                                <div>
+                                  <label className="block text-[11px] font-medium text-sky-400 mb-1">
+                                    Tablet neve (több tabletnél: pl. eloszoba, nappali)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={config.tabletName}
+                                    onChange={(e) => updateField('tabletName', e.target.value)}
+                                    placeholder="eloszoba"
+                                    className="w-full px-3 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-[11px] font-medium text-sky-400 mb-1">
+                                    Home Assistant URL
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={config.haUrl}
+                                    onChange={(e) => updateField('haUrl', e.target.value)}
+                                    className="w-full px-3 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                                  />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMenuOpen(false);
+                                      showToast('Dashboard újratöltve');
+                                    }}
+                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer"
+                                  >
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                    Újratöltés
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMenuOpen(false);
+                                      showToast('WebView cache törölve');
+                                    }}
+                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Cache törlése
+                                  </button>
+                                </div>
+                              </div>
+
+                              <TabletToggleRow
+                                title="HA felső fejléc elrejtése"
+                                subtitle="Eltünteti a HA felső sávját (mély Shadow DOM)"
+                                checked={config.hideHaHeader}
+                                onChange={(v) => updateField('hideHaHeader', v)}
+                              />
+                              <TabletToggleRow
+                                title="HA bal oldalsáv elrejtése"
+                                subtitle="Eltünteti a HA oldalsó menüjét és menügombját"
+                                checked={config.hideHaSidebar}
+                                onChange={(v) => updateField('hideHaSidebar', v)}
+                              />
+
+                              <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-medium text-white">Kijelző nagyítás (Zoom)</span>
+                                  <span className="font-mono text-sky-400 tabular-nums">
+                                    {config.webZoomPercent}%
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={70}
+                                  max={130}
+                                  step={5}
+                                  value={config.webZoomPercent}
+                                  onChange={(e) => updateField('webZoomPercent', Number(e.target.value))}
+                                  className="w-full accent-sky-500 cursor-pointer"
+                                />
+                              </div>
+
+                              <TabletToggleRow
+                                title="Automatikus visszaugrás a főoldalra"
+                                subtitle={`${config.autoReturnHomeSeconds} mp tétlenség után vissza a fő HA oldalra`}
+                                checked={config.autoReturnHomeEnabled}
+                                onChange={(v) => updateField('autoReturnHomeEnabled', v)}
+                              />
+                              {config.autoReturnHomeEnabled && (
+                                <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 flex items-center justify-between gap-3">
+                                  <span className="text-xs text-slate-300">Visszaugrási idő (mp)</span>
+                                  <input
+                                    type="number"
+                                    min={15}
+                                    max={600}
+                                    value={config.autoReturnHomeSeconds}
+                                    onChange={(e) =>
+                                      updateField(
+                                        'autoReturnHomeSeconds',
+                                        Math.max(15, Math.min(600, Number(e.target.value) || 120))
+                                      )
+                                    }
+                                    className="w-24 px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-700 text-xs font-mono text-white text-right tabular-nums focus:outline-none focus:border-sky-400"
+                                  />
+                                </div>
+                              )}
+                            </>
+                          )}
+
+                          {settingsSection === 'display' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Kijelző & Kímélő</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  Nappali/éjszakai fényerő, sötét óra képernyőkímélő, beégésgátlás és kamerás ébresztés.
+                                </p>
+                              </div>
+
+                              <TabletToggleRow
+                                title="Éjszakai fényerő-ütemezés"
+                                subtitle={`${config.nightStartHour}:00–${config.nightEndHour}:00 között ${config.nightBrightness}%, nappal ${config.dayBrightness}%`}
+                                checked={config.nightDimEnabled}
+                                onChange={(v) => updateField('nightDimEnabled', v)}
+                              />
+
+                              {config.nightDimEnabled && (
+                                <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 grid grid-cols-2 gap-2.5 text-xs">
+                                  <label className="space-y-1">
+                                    <span className="text-[11px] text-slate-400">Nappali fényerő (%)</span>
+                                    <input
+                                      type="number"
+                                      min={10}
+                                      max={100}
+                                      value={config.dayBrightness}
+                                      onChange={(e) =>
+                                        updateField('dayBrightness', Math.max(10, Math.min(100, Number(e.target.value) || 80)))
+                                      }
+                                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white tabular-nums"
+                                    />
+                                  </label>
+                                  <label className="space-y-1">
+                                    <span className="text-[11px] text-slate-400">Éjszakai fényerő (%)</span>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={100}
+                                      value={config.nightBrightness}
+                                      onChange={(e) =>
+                                        updateField('nightBrightness', Math.max(1, Math.min(100, Number(e.target.value) || 8)))
+                                      }
+                                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white tabular-nums"
+                                    />
+                                  </label>
+                                </div>
+                              )}
+
+                              <TabletToggleRow
+                                title="Képernyőkímélő óra mód"
+                                subtitle={`${config.screensaverMinutes} perc tétlenség után sötét óra`}
+                                checked={config.screensaverEnabled}
+                                onChange={(v) => updateField('screensaverEnabled', v)}
+                              />
+                              <TabletToggleRow
+                                title="Képernyőkímélő óramozgatás (beégés ellen)"
+                                subtitle="Percenként pár millimétert finoman elmozdítja az órát"
+                                checked={config.screensaverPixelShiftEnabled}
+                                onChange={(v) => updateField('screensaverPixelShiftEnabled', v)}
+                              />
+                              <TabletToggleRow
+                                title="Akku % megjelenítése a képernyőkímélőn"
+                                subtitle="Halványan kiírja a töltöttséget az óra alatt"
+                                checked={config.screensaverShowBatteryEnabled}
+                                onChange={(v) => updateField('screensaverShowBatteryEnabled', v)}
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMenuOpen(false);
+                                  setScreensaverActive(true);
+                                }}
+                                className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
+                              >
+                                Képernyőkímélő kipróbálása most
+                              </button>
+
+                              <TabletToggleRow
+                                title="Elülső kamerás mozgásérzékelés"
+                                subtitle={`Érzékenység: ${config.motionSensitivity}% (ébresztés mozgásra)`}
+                                checked={config.motionWakeEnabled}
+                                onChange={(v) => updateField('motionWakeEnabled', v)}
+                              />
+                            </>
+                          )}
+
+                          {settingsSection === 'remote' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Csengő & Távvezérlés</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  Home Assistant csengő automatizációhoz: ébresztés és kapukamera azonnali megnyitása.
+                                </p>
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-[#0F1E33] border border-sky-500/30 space-y-1">
+                                <div className="text-[11px] font-medium text-sky-400">
+                                  Tablet helyi távvezérlő címe (HA rest_command)
+                                </div>
+                                <div className="text-xs font-mono font-semibold text-white tabular-nums">
+                                  http://192.168.1.50:{config.remoteApiPort}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  Végpontok: /open?url=... · /home · /wake · /screensaver · /status
+                                </div>
+                              </div>
+
+                              <TabletToggleRow
+                                title="HA → Tablet távvezérlés (csengő kamera)"
+                                subtitle={`Helyi szerver :${config.remoteApiPort} (több tablet is támogatott)`}
+                                checked={config.remoteApiEnabled}
+                                onChange={(v) => updateField('remoteApiEnabled', v)}
+                              />
+
+                              <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-medium text-white">
+                                    Csengő / kamera nyitva tartási idő
+                                  </span>
+                                  <span className="font-mono text-sky-400 tabular-nums">
+                                    {formatSec(config.remoteReturnHomeSeconds)}
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={15}
+                                  max={300}
+                                  step={15}
+                                  value={config.remoteReturnHomeSeconds}
+                                  onChange={(e) =>
+                                    updateField('remoteReturnHomeSeconds', Number(e.target.value))
+                                  }
+                                  className="w-full accent-sky-500 cursor-pointer"
+                                />
+                                <div className="flex justify-between text-[10px] font-mono text-slate-500 tabular-nums">
+                                  <span>15 mp</span>
+                                  <span>1 perc</span>
+                                  <span>3 perc</span>
+                                  <span>5 perc</span>
+                                </div>
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                <label className="space-y-1">
+                                  <span className="text-[11px] text-slate-400">Helyi port</span>
+                                  <input
+                                    type="number"
+                                    min={1024}
+                                    max={65535}
+                                    value={config.remoteApiPort}
+                                    onChange={(e) =>
+                                      updateField('remoteApiPort', Number(e.target.value) || 2323)
+                                    }
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white tabular-nums"
+                                  />
+                                </label>
+                                <label className="space-y-1">
+                                  <span className="text-[11px] text-slate-400">Biztonsági token</span>
+                                  <input
+                                    type="text"
+                                    value={config.remoteApiToken}
+                                    onChange={(e) => updateField('remoteApiToken', e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white"
+                                  />
+                                </label>
+                              </div>
+                            </>
+                          )}
+
+                          {settingsSection === 'system' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Rendszer & Indulás</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  Teljes képernyős kioszk mód, áramszünet utáni indulás, Watchdog és hajnali frissítés.
+                                </p>
+                              </div>
+
+                              <TabletToggleRow
+                                title="Teljes képernyős (Immersive) mód"
+                                subtitle="Android állapotsáv és alsó gombok elrejtése"
+                                checked={config.immersiveMode}
+                                onChange={(v) => updateField('immersiveMode', v)}
+                              />
+                              <TabletToggleRow
+                                title="Kijelző folyamatos ébrentartása"
+                                subtitle="A tablet nem zár le tétlenség esetén"
+                                checked={config.keepScreenOn}
+                                onChange={(v) => updateField('keepScreenOn', v)}
+                              />
+                              <TabletToggleRow
+                                title="Automatikus indulás bootkor"
+                                subtitle="Áramszünet után 3 mp késleltetéssel elindul"
+                                checked={config.autoStartOnBoot}
+                                onChange={(v) => updateField('autoStartOnBoot', v)}
+                              />
+                              <TabletToggleRow
+                                title="Kezdőlap (Kiosk Launcher) mód"
+                                subtitle="Legbiztosabb Android 12 boot: alapértelmezett kezdőképernyő"
+                                checked={config.kioskLauncherMode}
+                                onChange={(v) => updateField('kioskLauncherMode', v)}
+                              />
+                              <TabletToggleRow
+                                title="Watchdog (öngyógyítás)"
+                                subtitle={`Hiba esetén automatikus újratöltés (${config.watchdogTimeoutSec} mp)`}
+                                checked={config.watchdogEnabled}
+                                onChange={(v) => updateField('watchdogEnabled', v)}
+                              />
+                              <TabletToggleRow
+                                title="Napi hajnali csendes memória-frissítés"
+                                subtitle={`Naponta egyszer ${String(config.dailyRefreshHour).padStart(2, '0')}:00 órakor tétlenségkor`}
+                                checked={config.dailyRefreshEnabled}
+                                onChange={(v) => updateField('dailyRefreshEnabled', v)}
+                              />
+                            </>
+                          )}
+
+                          {settingsSection === 'battery' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Akku & PIN</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  20–80% akkuvédelem Home Assistant Webhookkal (tablet névvel) és menü PIN-védelem.
+                                </p>
+                              </div>
+
+                              <TabletToggleRow
+                                title="Akkumulátor-jelentés (HA Webhook)"
+                                subtitle={`Küldés ${config.batteryIntervalMin} percenként (${config.tabletName})`}
+                                checked={config.batteryWebhookEnabled}
+                                onChange={(v) => updateField('batteryWebhookEnabled', v)}
+                              />
+
+                              {config.batteryWebhookEnabled && (
+                                <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 space-y-2 text-xs">
+                                  <label className="block space-y-1">
+                                    <span className="text-[11px] text-slate-400">HA Webhook URL</span>
+                                    <input
+                                      type="text"
+                                      value={config.batteryWebhookUrl}
+                                      onChange={(e) => updateField('batteryWebhookUrl', e.target.value)}
+                                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white"
+                                    />
+                                  </label>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11px] text-slate-400">Küldési gyakoriság (perc)</span>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={60}
+                                      value={config.batteryIntervalMin}
+                                      onChange={(e) =>
+                                        updateField('batteryIntervalMin', Math.max(1, Math.min(60, Number(e.target.value) || 5)))
+                                      }
+                                      className="w-20 px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-700 font-mono text-white text-right tabular-nums"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+
+                              <TabletToggleRow
+                                title="PIN-kód védelem a menühöz"
+                                subtitle={`Aktív kód: ${config.pinCode}`}
+                                checked={config.pinEnabled}
+                                onChange={(v) => updateField('pinEnabled', v)}
+                              />
+
+                              {config.pinEnabled && (
+                                <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 flex items-center justify-between gap-3">
+                                  <span className="text-xs text-slate-300">Rejtett menü PIN-kód</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={config.pinCode}
+                                    onChange={(e) => updateField('pinCode', e.target.value)}
+                                    className="w-28 px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-700 text-xs font-mono text-white text-right tracking-widest"
+                                  />
+                                </div>
+                              )}
+                            </>
+                          )}
+
+                          {settingsSection === 'update' && (
+                            <>
+                              <div>
+                                <h4 className="text-sm font-semibold text-white">Frissítés & Mentés</h4>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  1-gombos GitHub OTA frissítés, beállítások átmásolása a másik BMAX tabletre és verzió infó.
+                                </p>
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 space-y-2.5">
+                                <label className="block space-y-1">
+                                  <span className="text-[11px] font-medium text-sky-400">
+                                    GitHub repó (OTA frissítéshez)
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={config.githubRepo}
+                                    onChange={(e) => updateField('githubRepo', e.target.value)}
+                                    placeholder="felhasznalo/homeframe"
+                                    className="w-full px-3 py-1.5 rounded-lg bg-[#0B1220] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    showToast(
+                                      config.githubRepo.trim()
+                                        ? `GitHub (${config.githubRepo.trim()}): Naprakész (v${APP_META.versionName})`
+                                        : 'Add meg a GitHub repó nevét (pl. felhasznalo/homeframe)'
+                                    )
+                                  }
+                                  className="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  Frissítés keresése most (GitHub)
+                                </button>
+                              </div>
+
+                              <TabletToggleRow
+                                title="Automatikus frissítés keresése induláskor"
+                                subtitle="Értesít, ha újabb GitHub Release kiadás jelent meg"
+                                checked={config.autoUpdateCheckEnabled}
+                                onChange={(v) => updateField('autoUpdateCheckEnabled', v)}
+                              />
+
+                              <div className="p-3 rounded-xl bg-[#111827] border border-slate-800 space-y-2">
+                                <div className="text-[11px] font-medium text-sky-400">
+                                  Beállítások mentése / átmásolása a másik tabletre
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+                                        showToast('Beállítások JSON vágólapra másolva');
+                                      } catch {
+                                        showToast('Beállítások mentve');
+                                      }
+                                    }}
+                                    className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
+                                  >
+                                    Mentés / megosztás
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        const txt = await navigator.clipboard.readText();
+                                        const parsed = JSON.parse(txt);
+                                        if (parsed && typeof parsed.haUrl === 'string') {
+                                          onChangeConfig({ ...config, ...parsed });
+                                          showToast('Beállítások betöltve vágólapról');
+                                        } else {
+                                          showToast('Nincs érvényes HomeFrame mentés a vágólapon');
+                                        }
+                                      } catch {
+                                        showToast('A tableten a Betöltés ablakba tudod beilleszteni');
+                                      }
+                                    }}
+                                    className="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium cursor-pointer"
+                                  >
+                                    Betöltés (Import)
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-[#111827] border border-sky-900/70 space-y-1 text-left">
+                                <div className="text-xs font-mono font-semibold text-sky-400 tabular-nums">
+                                  {APP_META.name} v{APP_META.versionName} (build {APP_META.versionCode})
+                                </div>
+                                <div className="text-[11px] text-slate-300 tabular-nums">
+                                  Kiadás dátuma: {APP_META.releaseDate}
+                                </div>
+                                <div className="text-[11px] text-emerald-400">
+                                  Aláírás: ✓ Saját fix kulcs — törlés nélküli frissítés aktív
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  Tablet: {config.tabletName} · BMAX I9 Plus · Android 12 · Akku: 76%
+                                </div>
+                                <div className="text-[11px] font-mono text-slate-400 tabular-nums">
+                                  WebView motor: 131.0.6778 (WebRTC hardveres gyorsítás)
+                                </div>
+                              </div>
+                            </>
+                          )}
                         </div>
-                      </>
+                      </div>
                     ) : (
                       /* Beépített offline kézikönyv előnézet a tableten */
-                      <div className="space-y-4 text-left">
+                      <div className="flex-1 overflow-y-auto p-5 space-y-4 text-left">
                         <div className="p-3.5 rounded-xl bg-[#111827] border border-slate-800">
                           <div className="text-xs font-mono text-sky-400">
                             v{CHANGELOG_RELEASES[0].versionName} · {CHANGELOG_RELEASES[0].date}
@@ -1019,37 +1353,46 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                         ))}
                       </div>
                     )}
-                  </div>
 
-                  {/* Menü lábléc */}
-                  <div className="px-5 py-3 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-[#0D1525]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        showToast('Kilépés szimulálva (valódi tableten bezárja az appot)');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-950/60 border border-rose-900/60 text-rose-300 text-xs font-medium hover:bg-rose-950 cursor-pointer"
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      Kilépés
-                    </button>
+                    {/* Fix alsó lábléc */}
+                    <div className="px-4 sm:px-5 py-2.5 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-[#0D1525]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          showToast('Kilépés szimulálva (valódi tableten bezárja az appot)');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-950/60 border border-rose-900/60 text-rose-300 text-xs font-medium hover:bg-rose-950 cursor-pointer"
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                        Kilépés
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        showToast('Beállítások mentve és alkalmazva');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-500 text-slate-950 text-xs font-semibold hover:bg-sky-400 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      Mentés és visszatérés
-                    </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setMenuOpen(false)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
+                        >
+                          Mégse
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            showToast('Beállítások mentve és alkalmazva');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-semibold hover:bg-sky-400 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          Mentés és alkalmazás
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Toast üzenet a kijelző alján */}
             {toastMsg && (

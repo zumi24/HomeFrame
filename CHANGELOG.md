@@ -2,6 +2,15 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.3.0 (build 13) — 2026-12-24
+
+Teljesen megújult, kétoszlopos rejtett menü 6 letisztult almenüvel és fix alsó mentés sávval
+
+- Új, fali tabletre tervezett kétoszlopos rejtett menü 6 átlátható almenüvel: Alap & Felület, Kijelző & Kímélő, Csengő & Távvezérlés, Rendszer & Indulás, Akku & PIN, valamint Frissítés & Mentés.
+- Fix felső fejléc (verziószám, tablet név, Kézikönyv gomb) és végig látható alsó mentés sáv (Kilépés, Mégse, Mentés és alkalmazás) — többé nem kell lefelé görgetni a mentéshez.
+- A bal oldali kategória sáv kis állapotösszegzést is mutat (pl. Zoom %, csengő szerver port, verziószám), álló tájolásnál pedig automatikusan felső fülekké alakul.
+- Beépített offline kézikönyv és verziótörténet frissítve a 6 új almenü részletes térképével (v1.3.0).
+
 ## v1.2.0 (build 12) — 2026-12-24
 
 Tablet elnevezés többtabletes 20–80% akkuvédelemhez, képernyőkímélő óramozgatás + akku %, és 1-gombos beállítás mentés/átmásolás

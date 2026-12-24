@@ -26,6 +26,18 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.3.0",
+            buildCode = 13,
+            date = "2026-12-24",
+            summary = "Teljesen megújult, kétoszlopos rejtett menü 6 letisztult almenüvel és fix alsó mentés sávval",
+            changes = listOf(
+                "Új, fali tabletre tervezett kétoszlopos rejtett menü 6 átlátható almenüvel: Alap & Felület, Kijelző & Kímélő, Csengő & Távvezérlés, Rendszer & Indulás, Akku & PIN, valamint Frissítés & Mentés.",
+                "Fix felső fejléc (verziószám, tablet név, Kézikönyv gomb) és végig látható alsó mentés sáv (Kilépés, Mégse, Mentés és alkalmazás) — többé nem kell lefelé görgetni a mentéshez.",
+                "A bal oldali kategória sáv kis állapotösszegzést is mutat (pl. Zoom %, csengő szerver port, verziószám), álló tájolásnál pedig automatikusan felső fülekké alakul.",
+                "Beépített offline kézikönyv és verziótörténet frissítve a 6 új almenü részletes térképével (v1.3.0)."
+            )
+        ),
+        ReleaseNote(
             version = "v1.2.0",
             buildCode = 12,
             date = "2026-12-24",
@@ -174,12 +186,13 @@ object AppManual {
 
     val sections: List<ManualSection> = listOf(
         ManualSection(
-            title = "Alapkezelés és rejtett menü",
-            intro = "A HomeFrame úgy működik a falon, hogy a mindennapi használat során ne lehessen véletlenül kilépni belőle.",
+            title = "Alapkezelés és a 6 almenü térképe",
+            intro = "A HomeFrame v1.3.0-tól a rejtett menü 6 tiszta almenüre van bontva, alul pedig végig fixen látszik a Mentés és alkalmazás gomb.",
             items = listOf(
-                ManualItem("Rejtett menü megnyitása", "Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet."),
-                ManualItem("Beállítások megőrzése és 1-gombos GitHub frissítés", "Add meg egyszer a rejtett menüben a GitHub repódat (pl. felhasznalo/homeframe), és onnantól a „Frissítés keresése most” gombbal a tablet közvetlenül letölti és telepíti az új kiadást — Google Drive nélkül! Ha beállítottad a 4 GitHub Secret kulcsot, a „Verzió és eszköz” kártyán a „✓ Saját fix kulcs” felirat jelzi, hogy törlés nélkül, minden adat megőrzésével frissül."),
-                ManualItem("Azonnali újratöltés és cache törlés", "Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, a rejtett menüben lévő „Cache törlése” gomb frissen lehúzza a felületet.")
+                ManualItem("Rejtett menü megnyitása", "Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet. A bal oldali sávon egyetlen koppintással válthatsz az almenük között."),
+                ManualItem("Mit hol találsz a 6 almenüben?", "1) Alap & Felület: Tablet neve, HA URL, Újratöltés/Cache, HA fejléc/oldalsáv, Zoom, Automatikus főoldalra visszaugrás.  2) Kijelző & Kímélő: Éjszakai fényerő, Képernyőkímélő óra (óramozgatás, akku %), Mozgásérzékelés.  3) Csengő & Távvezérlés: Tablet IP, Helyi szerver, Kamera időtartam (15 mp – 5 perc), Port, Token.  4) Rendszer & Indulás: Immersive, Ébrentartás, Boot/Kezdőlap, Android 12 engedélyek, Watchdog, Hajnali frissítés.  5) Akku & PIN: 20–80% Webhook és PIN-kód.  6) Frissítés & Mentés: GitHub OTA, Export/Import és Eszközinfó."),
+                ManualItem("1-gombos GitHub frissítés és adatmegőrzés", "A „Frissítés & Mentés” almenüben add meg egyszer a GitHub repódat (pl. felhasznalo/homeframe), és onnantól a „Frissítés keresése most” gombbal a tablet közvetlenül letölti és telepíti az új kiadást. Ha a zöld „✓ Saját fix kulcs” felirat látszik, minden beállításod és bejelentkezésed megmarad."),
+                ManualItem("Azonnali újratöltés és cache törlés", "Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, az „Alap & Felület” almenüben a „Cache törlése” gomb frissen lehúzza a felületet.")
             )
         ),
         ManualSection(
