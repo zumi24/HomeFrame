@@ -26,6 +26,19 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.1.0",
+            buildCode = 10,
+            date = "2026-12-24",
+            summary = "Automatikus főoldalra visszaugrás, HA távvezérlő szerver (csengő kamera-felugráshoz), napi memória-frissítés és WebView nagyítás",
+            changes = listOf(
+                "Automatikus visszaugrás a főoldalra (Auto-Return Home): megadott tétlenségi idő (pl. 120 mp) után gyors SPA váltással visszatér a főképernyőre, így a kamera stream sem marad nyitva.",
+                "Beépített helyi HA → Tablet parancsfogadó szerver (port 2323, token védelemmel): Home Assistant automatizálásból felébreszthető a kijelző és csöngetéskor azonnal megnyitható a Kapu Kamera oldal (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd magától visszaugrik.",
+                "Napi hajnali csendes memória-frissítés (pl. 03:00-kor): tétlen állapotban naponta egyszer kitisztítja a WebView gyorsítótárát és újratölt, így 24/7 futásnál is gyors marad a tablet.",
+                "Kijelző nagyítás (WebView Zoom csúszka, 70%–130%): élőben méretezi a teljes dashboardot YAML-módosítás nélkül, különböző méretű tabletekhez.",
+                "Beépített offline kézikönyv (csengő kamera-felugrás HA YAML példával) és verziótörténet frissítve v1.1.0-ra."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.8",
             buildCode = 9,
             date = "2026-12-24",
@@ -155,6 +168,10 @@ object AppManual {
                 ManualItem("Automatikus indulás bootkor", "Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et, és átugorja a gyári csúsztatós zárképernyőt. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”."),
                 ManualItem("Kezdőlap (Kiosk Launcher) mód", "A legbiztosabb módszer fali tabletre: bekapcsolva a HomeFrame választható alapértelmezett kezdőképernyőként, így a tablet bekapcsolás után azonnal a Home Assistant dashboardra indul, minden Android 12 háttérkorlátozás nélkül. Kikapcsolva azonnal visszaadja az eredeti tablet kezdőlapot."),
                 ManualItem("Automatikus frissítés keresése (GitHub OTA)", "Induláskor ellenőrzi a megadott GitHub repó legfrissebb Release kiadását, és ha új verzió van, értesít. A rejtett menüből bármikor egy gombnyomással letölthető és telepíthető az új APK."),
+                ManualItem("Automatikus visszaugrás a főoldalra (Auto-Return Home)", "Ha megnyitottál egy aloldalt (pl. Kapu Kamera, Locsoló vagy Receptek) és a megadott másodpercig nem érsz a kijelzőhöz, a HomeFrame villámgyorsan visszaugrik az alapértelmezett főoldalra, így a kamera stream sem marad feleslegesen nyitva."),
+                ManualItem("HA → Tablet távvezérlés (csengő kamera-felugrás)", "Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd 45 mp múlva magától visszaugrik."),
+                ManualItem("Napi hajnali csendes memória-frissítés", "A megadott órában (pl. 03:00-kor), amikor senki nem használja a tabletet, naponta egyszer kitisztítja a WebView gyorsítótárát és újratölti a dashboardot. Így 24/7 futásnál hónapokon át gyors marad a BMAX."),
+                ManualItem("Kijelző nagyítás (WebView Zoom, 70%–130%)", "Élőben nagyítja vagy kicsinyíti a teljes Home Assistant felületet YAML-módosítás nélkül. Különböző felbontású tableteken egyetlen csúszkával beállítható az ideális méret."),
                 ManualItem("Watchdog (öngyógyítás)", "Figyeli a betöltési és hálózati hibákat, és újraindítás után a Wi-Fi felcsatlakozásakor azonnal betölti a dashboardot. Ha a Home Assistant újraindul, a megadott másodperc után csendben újratölt."),
                 ManualItem("HA felső fejléc elrejtése", "Mély Shadow DOM elrejtéssel eltünteti a Home Assistant felső sávját és a helyét is kinullázza (HACS kiosk-mode nélkül). Kikapcsoláskor azonnal visszaáll."),
                 ManualItem("HA bal oldalsáv elrejtése", "Elrejti a Home Assistant bal oldali menüsávját és a menügombot, így a teljes kijelzőt csak a fali kártyáid töltik ki. Átjelentkezéshez bármikor visszakapcsolható."),
@@ -168,7 +185,7 @@ object AppManual {
             title = "Telepítés és gyors hibaelhárítás",
             intro = "Hasznos tippek Android 12-es (BMAX I9 Plus) és más Android 8–15 fali tabletek beállításához.",
             items = listOf(
-                ManualItem("Gyári zárképernyő eltüntetése újraindításkor", "A v1.0.7 automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót."),
+                ManualItem("Gyári zárképernyő eltüntetése újraindításkor", "A v1.0.7+ automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót."),
                 ManualItem("Miért kért még egyszer törlést a frissítés?", "Ha a régi verzió még ideiglenes debug kulccsal készült, a saját fix kulcs beállítása után az ELSŐ váltásnál egyszer még törölni kell a régit. Ellenőrizd a rejtett menü „Verzió és eszköz” kártyáján: ha a „✓ Saját fix kulcs” zöld felirat látszik, a következő verzió már törlés nélkül frissül!"),
                 ManualItem("Automatikus indulás Android 12-n (BMAX I9 Plus)", "A rejtett menüben koppints a „Kezdőlap választás” gombra és válaszd a HomeFrame-et, vagy engedélyezd a „Más appok engedély” és „Akku: Korlátlan” gombokat."),
                 ManualItem("Valósidejű kamerakép késés elkerülése", "A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” appot.")
@@ -177,4 +194,6 @@ object AppManual {
     )
 
     val batteryAutomationYaml: String = "# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)\nalias: \"Fali tablet akkumulátor védelem (HomeFrame)\"\ndescription: \"20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét\"\ntrigger:\n  - platform: webhook\n    webhook_id: homeframe_battery\n    allowed_methods:\n      - POST\n    local_only: true\naction:\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int <= 20 }}\"\n        sequence:\n          - service: switch.turn_on\n            target:\n              entity_id: switch.fali_tablet_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int >= 80 }}\"\n        sequence:\n          - service: switch.turn_off\n            target:\n              entity_id: switch.fali_tablet_tolto\nmode: single"
+
+    val doorbellAutomationYaml: String = "# 1) Home Assistant configuration.yaml (írd át a BMAX IP-címét és tokent!):\nrest_command:\n  bmax_kapu_kamera:\n    url: \"http://192.168.50.XX:2323/open?path=/dashboard-bmax/kapu-kamera&return_after=45&token=homeframe123\"\n    method: GET\n  bmax_fooldal:\n    url: \"http://192.168.50.XX:2323/home?token=homeframe123\"\n    method: GET\n  bmax_ebresztes:\n    url: \"http://192.168.50.XX:2323/wake?token=homeframe123\"\n    method: GET\n\n# 2) Automatizálás csengőre (felébreszti a BMAX-et, megnyitja a kamerát 45 mp-re):\nalias: \"Csengő -> BMAX Kapu Kamera felugrás\"\ntrigger:\n  - platform: state\n    entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra\n    to: \"on\"\naction:\n  - service: rest_command.bmax_kapu_kamera\nmode: restart"
 }

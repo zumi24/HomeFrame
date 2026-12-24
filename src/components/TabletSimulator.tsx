@@ -271,9 +271,11 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
             : 'Rendszer'}
         </span>
         <span aria-hidden="true">·</span>
+        <span>Zoom: {config.webZoomPercent}%</span>
+        <span aria-hidden="true">·</span>
         <span>Watchdog: {config.watchdogEnabled ? `${config.watchdogTimeoutSec} mp` : 'Ki'}</span>
         <span aria-hidden="true">·</span>
-        <span>Mozgásérzékelés: {config.motionWakeEnabled ? 'Aktív' : 'Ki'}</span>
+        <span>Távvezérlés: {config.remoteApiEnabled ? `:${config.remoteApiPort}` : 'Ki'}</span>
       </div>
 
       {/* Fali Tablet Hardware Keret */}
@@ -375,6 +377,7 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
 
                 <div className="flex-1 p-4 sm:p-5 overflow-y-auto">
                   <div
+                    style={{ zoom: config.webZoomPercent / 100 }}
                     className={`grid gap-3.5 ${
                       orientation === 'landscape'
                         ? 'grid-cols-2 lg:grid-cols-3'
@@ -749,6 +752,41 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             subtitle={`Hiba esetén automatikus újratöltés (${config.watchdogTimeoutSec} mp)`}
                             checked={config.watchdogEnabled}
                             onChange={(v) => updateField('watchdogEnabled', v)}
+                          />
+                          <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-white">Kijelző nagyítás (Zoom)</span>
+                              <span className="font-mono text-sky-400 tabular-nums">
+                                {config.webZoomPercent}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={70}
+                              max={130}
+                              step={5}
+                              value={config.webZoomPercent}
+                              onChange={(e) => updateField('webZoomPercent', Number(e.target.value))}
+                              className="w-full accent-sky-500 cursor-pointer"
+                            />
+                          </div>
+                          <TabletToggleRow
+                            title="Automatikus visszaugrás a főoldalra"
+                            subtitle={`${config.autoReturnHomeSeconds} mp tétlenség után vissza a fő HA oldalra`}
+                            checked={config.autoReturnHomeEnabled}
+                            onChange={(v) => updateField('autoReturnHomeEnabled', v)}
+                          />
+                          <TabletToggleRow
+                            title="Napi hajnali csendes memória-frissítés"
+                            subtitle={`Naponta egyszer ${String(config.dailyRefreshHour).padStart(2, '0')}:00 órakor tétlenségkor`}
+                            checked={config.dailyRefreshEnabled}
+                            onChange={(v) => updateField('dailyRefreshEnabled', v)}
+                          />
+                          <TabletToggleRow
+                            title="HA → Tablet távvezérlés (csengő kamera)"
+                            subtitle={`Helyi szerver :${config.remoteApiPort} (/open, /home, /wake)`}
+                            checked={config.remoteApiEnabled}
+                            onChange={(v) => updateField('remoteApiEnabled', v)}
                           />
                           <TabletToggleRow
                             title="Éjszakai fényerő-ütemezés"

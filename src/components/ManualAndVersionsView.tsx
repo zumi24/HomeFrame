@@ -4,12 +4,14 @@ import {
   APP_META,
   CHANGELOG_RELEASES,
   HA_BATTERY_YAML,
+  HA_DOORBELL_YAML,
   MANUAL_SECTIONS,
 } from '../data/versionAndManual';
 
 export const ManualAndVersionsView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [copiedYaml, setCopiedYaml] = useState(false);
+  const [copiedDoorbellYaml, setCopiedDoorbellYaml] = useState(false);
 
   const filteredSections = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -30,6 +32,16 @@ export const ManualAndVersionsView: React.FC = () => {
       await navigator.clipboard.writeText(HA_BATTERY_YAML);
       setCopiedYaml(true);
       window.setTimeout(() => setCopiedYaml(false), 2000);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
+
+  const handleCopyDoorbellYaml = async () => {
+    try {
+      await navigator.clipboard.writeText(HA_DOORBELL_YAML);
+      setCopiedDoorbellYaml(true);
+      window.setTimeout(() => setCopiedDoorbellYaml(false), 2000);
     } catch {
       // Clipboard fallback ignored
     }
@@ -178,6 +190,41 @@ export const ManualAndVersionsView: React.FC = () => {
 
         <pre className="p-4 rounded-lg bg-[#0B1220] text-sky-100 text-xs font-mono overflow-x-auto leading-relaxed">
           <code>{HA_BATTERY_YAML}</code>
+        </pre>
+      </section>
+
+      {/* Home Assistant Csengő -> Kapu Kamera felugrás YAML */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Home Assistant Csengő → Kapu Kamera felugrás (kész automatizálás)
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              A tableten kapcsold be a „Helyi távvezérlő szerver” opciót, majd cseréld ki a BMAX IP-címét ebben a példában.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyDoorbellYaml}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {copiedDoorbellYaml ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                Másolva
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                Csengő YAML másolása
+              </>
+            )}
+          </button>
+        </div>
+
+        <pre className="p-4 rounded-lg bg-[#0B1220] text-sky-100 text-xs font-mono overflow-x-auto leading-relaxed">
+          <code>{HA_DOORBELL_YAML}</code>
         </pre>
       </section>
     </div>

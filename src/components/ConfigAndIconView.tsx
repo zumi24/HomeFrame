@@ -184,6 +184,74 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                 />
               </div>
             )}
+
+            <div className="pt-2 border-t border-slate-100 space-y-3">
+              <div>
+                <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
+                  <span>Kijelző nagyítás (Zoom)</span>
+                  <span className="font-mono tabular-nums font-medium text-slate-900">
+                    {config.webZoomPercent}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={70}
+                  max={130}
+                  step={5}
+                  value={config.webZoomPercent}
+                  onChange={(e) => update('webZoomPercent', Number(e.target.value))}
+                  className="w-full accent-sky-600"
+                />
+              </div>
+
+              <ConfigToggle
+                label="Automatikus visszaugrás a főoldalra"
+                description="Aloldalról (pl. kamera, locsoló) tétlenség után visszaugrik a főoldalra"
+                checked={config.autoReturnHomeEnabled}
+                onChange={(v) => update('autoReturnHomeEnabled', v)}
+              />
+              {config.autoReturnHomeEnabled && (
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
+                    <span>Visszaugrás késleltetése</span>
+                    <span className="font-mono tabular-nums font-medium text-slate-900">
+                      {config.autoReturnHomeSeconds} mp
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={15}
+                    max={600}
+                    step={15}
+                    value={config.autoReturnHomeSeconds}
+                    onChange={(e) => update('autoReturnHomeSeconds', Number(e.target.value))}
+                    className="w-full accent-sky-600"
+                  />
+                </div>
+              )}
+
+              <ConfigToggle
+                label="Napi hajnali csendes memória-frissítés"
+                description="Naponta egyszer tétlenségkor üríti a cache-t és újratölt a 24/7 stabilitásért"
+                checked={config.dailyRefreshEnabled}
+                onChange={(v) => update('dailyRefreshEnabled', v)}
+              />
+              {config.dailyRefreshEnabled && (
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">
+                    Napi frissítés órája (0–23)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    value={config.dailyRefreshHour}
+                    onChange={(e) => update('dailyRefreshHour', Number(e.target.value))}
+                    className="w-28 px-3 py-2 rounded-lg border border-slate-200 text-sm font-mono tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
@@ -314,6 +382,44 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                     onChange={(e) => update('motionSensitivity', Number(e.target.value))}
                     className="w-full accent-sky-600"
                   />
+                </div>
+              )}
+            </div>
+
+            <div className="py-4 space-y-3">
+              <ConfigToggle
+                label="HA → Tablet helyi távvezérlés (csengő kamera)"
+                description="Csengőre felébred, megnyitja a kamerát, majd visszaugrik a főoldalra"
+                checked={config.remoteApiEnabled}
+                onChange={(v) => update('remoteApiEnabled', v)}
+              />
+              {config.remoteApiEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">
+                      Helyi port (alap: 2323)
+                    </label>
+                    <input
+                      type="number"
+                      min={1024}
+                      max={65535}
+                      value={config.remoteApiPort}
+                      onChange={(e) => update('remoteApiPort', Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-mono tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">
+                      Biztonsági token
+                    </label>
+                    <input
+                      type="text"
+                      value={config.remoteApiToken}
+                      onChange={(e) => update('remoteApiToken', e.target.value)}
+                      placeholder="homeframe123"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                    />
+                  </div>
                 </div>
               )}
             </div>

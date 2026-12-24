@@ -3,6 +3,7 @@ import {
   APP_META,
   CHANGELOG_RELEASES,
   HA_BATTERY_YAML,
+  HA_DOORBELL_YAML,
   HomeFrameConfig,
   MANUAL_SECTIONS,
 } from '../data/versionAndManual';
@@ -100,6 +101,8 @@ ${sectionsCode}
     )
 
     val batteryAutomationYaml: String = "${escapeKotlinString(HA_BATTERY_YAML)}"
+
+    val doorbellAutomationYaml: String = "${escapeKotlinString(HA_DOORBELL_YAML)}"
 }
 `;
 }
@@ -236,6 +239,7 @@ dependencies {
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- Kamera nem kötelező, így kamera nélküli Android eszközökre is telepíthető -->
@@ -533,6 +537,308 @@ class Prefs(context: Context) {
     var autoUpdateCheckEnabled: Boolean
         get() = sp.getBoolean("auto_update_check_enabled", ${config.autoUpdateCheckEnabled})
         set(value) = sp.edit().putBoolean("auto_update_check_enabled", value).apply()
+
+    var webZoomPercent: Int
+        get() = sp.getInt("web_zoom_percent", ${config.webZoomPercent}).coerceIn(70, 130)
+        set(value) = sp.edit().putInt("web_zoom_percent", value.coerceIn(70, 130)).apply()
+
+    var autoReturnHomeEnabled: Boolean
+        get() = sp.getBoolean("auto_return_home_enabled", ${config.autoReturnHomeEnabled})
+        set(value) = sp.edit().putBoolean("auto_return_home_enabled", value).apply()
+
+    var autoReturnHomeSeconds: Int
+        get() = sp.getInt("auto_return_home_seconds", ${config.autoReturnHomeSeconds}).coerceIn(15, 1800)
+        set(value) = sp.edit().putInt("auto_return_home_seconds", value.coerceIn(15, 1800)).apply()
+
+    var dailyRefreshEnabled: Boolean
+        get() = sp.getBoolean("daily_refresh_enabled", ${config.dailyRefreshEnabled})
+        set(value) = sp.edit().putBoolean("daily_refresh_enabled", value).apply()
+
+    var dailyRefreshHour: Int
+        get() = sp.getInt("daily_refresh_hour", ${config.dailyRefreshHour}).coerceIn(0, 23)
+        set(value) = sp.edit().putInt("daily_refresh_hour", value.coerceIn(0, 23)).apply()
+
+    var lastDailyRefreshDay: String
+        get() = sp.getString("last_daily_refresh_day", "") ?: ""
+        set(value) = sp.edit().putString("last_daily_refresh_day", value).apply()
+
+    var remoteApiEnabled: Boolean
+        get() = sp.getBoolean("remote_api_enabled", ${config.remoteApiEnabled})
+        set(value) = sp.edit().putBoolean("remote_api_enabled", value).apply()
+
+    var remoteApiPort: Int
+        get() = sp.getInt("remote_api_port", ${config.remoteApiPort}).coerceIn(1024, 65535)
+        set(value) = sp.edit().putInt("remote_api_port", value.coerceIn(1024, 65535)).apply()
+
+    var remoteApiToken: String
+        get() = sp.getString("remote_api_token", "${escapeKotlinString(config.remoteApiToken)}")
+            ?: "${escapeKotlinString(config.remoteApiToken)}"
+        set(value) = sp.edit().putString("remote_api_token", value.trim()).apply()
+}
+`;
+
+  files[`app/src/main/java/${pkgPath}/LocalCommandServer.kt`] = `package ${pkg}
+
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+
+/**
+ * Pehelysúlyú helyi HTTP távvezérlő szerver (Home Assistant -> Tablet).
+ * Nincs extra Gradle függősége, tokennel védett, kifejezetten LAN-os csengő kamera-felugráshoz.
+ */
+class LocalCommandServer(
+    private val port: Int,
+    private val tokenProvider: () -> String,
+    private val listener: Listener
+) {
+    interface Listener {
+        fun onWakeRequested()
+        fun onHomeRequested()
+        fun onReloadRequested()
+        fun onOpenRequested(target: String, returnAfterSec: Int)
+        fun onBrightnessRequested(percent: Int)
+        fun getStatusJson(): String
+    }
+
+    @Volatile
+    private var running = false
+    private var serverSocket: ServerSocket? = null
+    private var workerThread: Thread? = null
+
+    fun start() {
+        if (running) return
+        running = true
+        workerThread = Thread({
+            try {
+                val ss = ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(port))
+                }
+                serverSocket = ss
+                while (running && !ss.isClosed) {
+                    val client = try {
+                        ss.accept()
+                    } catch (_: Exception) {
+                        break
+                    }
+                    handleClient(client)
+                }
+            } catch (_: Exception) {
+                // Port foglalt vagy a szerver leállt
+            } finally {
+                running = false
+            }
+        }, "HomeFrame-RemoteAPI").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    fun stop() {
+        running = false
+        try {
+            serverSocket?.close()
+        } catch (_: Exception) {
+        }
+        serverSocket = null
+        workerThread?.interrupt()
+        workerThread = null
+    }
+
+    private fun handleClient(socket: Socket) {
+        try {
+            socket.soTimeout = 3000
+            socket.use { s ->
+                val reader = BufferedReader(InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))
+                val requestLine = reader.readLine() ?: return
+                val parts = requestLine.split(" ")
+                if (parts.size < 2) {
+                    sendResponse(s, 400, "Bad Request", JSONObject().put("ok", false).put("error", "bad_request").toString())
+                    return
+                }
+                val rawTarget = parts[1]
+
+                val headers = mutableMapOf<String, String>()
+                var headerCount = 0
+                while (headerCount < 32) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    val sep = line.indexOf(':')
+                    if (sep > 0) {
+                        headers[line.substring(0, sep).trim().lowercase()] = line.substring(sep + 1).trim()
+                    }
+                    headerCount++
+                }
+
+                val qIdx = rawTarget.indexOf('?')
+                val path = if (qIdx >= 0) rawTarget.substring(0, qIdx) else rawTarget
+                val queryStr = if (qIdx >= 0) rawTarget.substring(qIdx + 1) else ""
+                val query = parseQuery(queryStr)
+
+                val expectedToken = tokenProvider().trim()
+                if (expectedToken.isNotEmpty()) {
+                    val provided = query["token"] ?: headers["x-homeframe-token"] ?: ""
+                    if (provided != expectedToken) {
+                        sendResponse(
+                            s,
+                            401,
+                            "Unauthorized",
+                            JSONObject().put("ok", false).put("error", "invalid_token").toString()
+                        )
+                        return
+                    }
+                }
+
+                when (path.trimEnd('/').ifEmpty { "/" }) {
+                    "/", "/status" -> {
+                        sendResponse(s, 200, "OK", listener.getStatusJson())
+                    }
+                    "/wake" -> {
+                        listener.onWakeRequested()
+                        sendResponse(s, 200, "OK", JSONObject().put("ok", true).put("action", "wake").toString())
+                    }
+                    "/home" -> {
+                        listener.onHomeRequested()
+                        sendResponse(s, 200, "OK", JSONObject().put("ok", true).put("action", "home").toString())
+                    }
+                    "/reload" -> {
+                        listener.onReloadRequested()
+                        sendResponse(s, 200, "OK", JSONObject().put("ok", true).put("action", "reload").toString())
+                    }
+                    "/open" -> {
+                        val target = (query["path"] ?: query["url"] ?: "").trim()
+                        val returnAfter = (query["return_after"] ?: query["return"] ?: "0")
+                            .toIntOrNull()?.coerceIn(0, 3600) ?: 0
+                        val allowed = target.isNotEmpty() && (
+                            target.startsWith("/") ||
+                                target.startsWith("http://", ignoreCase = true) ||
+                                target.startsWith("https://", ignoreCase = true)
+                            )
+                        if (!allowed) {
+                            sendResponse(
+                                s,
+                                400,
+                                "Bad Request",
+                                JSONObject().put("ok", false).put("error", "invalid_target").toString()
+                            )
+                        } else {
+                            listener.onOpenRequested(target, returnAfter)
+                            sendResponse(
+                                s,
+                                200,
+                                "OK",
+                                JSONObject()
+                                    .put("ok", true)
+                                    .put("action", "open")
+                                    .put("target", target)
+                                    .put("return_after", returnAfter)
+                                    .toString()
+                            )
+                        }
+                    }
+                    "/brightness" -> {
+                        val value = (query["value"] ?: query["level"] ?: "").toIntOrNull()
+                        if (value == null) {
+                            sendResponse(
+                                s,
+                                400,
+                                "Bad Request",
+                                JSONObject().put("ok", false).put("error", "missing_value").toString()
+                            )
+                        } else {
+                            val clamped = value.coerceIn(1, 100)
+                            listener.onBrightnessRequested(clamped)
+                            sendResponse(
+                                s,
+                                200,
+                                "OK",
+                                JSONObject().put("ok", true).put("action", "brightness").put("value", clamped).toString()
+                            )
+                        }
+                    }
+                    else -> {
+                        sendResponse(
+                            s,
+                            404,
+                            "Not Found",
+                            JSONObject().put("ok", false).put("error", "unknown_endpoint").toString()
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val result = mutableMapOf<String, String>()
+        for (pair in raw.split('&')) {
+            if (pair.isBlank()) continue
+            val eq = pair.indexOf('=')
+            val key = decodePart(if (eq >= 0) pair.substring(0, eq) else pair)
+            val value = decodePart(if (eq >= 0) pair.substring(eq + 1) else "")
+            if (key.isNotEmpty()) result[key] = value
+        }
+        return result
+    }
+
+    private fun decodePart(part: String): String {
+        return try {
+            URLDecoder.decode(part, "UTF-8")
+        } catch (_: Exception) {
+            part
+        }
+    }
+
+    private fun sendResponse(socket: Socket, code: Int, reason: String, body: String) {
+        val bytes = body.toByteArray(StandardCharsets.UTF_8)
+        val header = "HTTP/1.1 ${'$'}code ${'$'}reason\\r\\n" +
+            "Content-Type: application/json; charset=utf-8\\r\\n" +
+            "Content-Length: ${'$'}{bytes.size}\\r\\n" +
+            "Connection: close\\r\\n\\r\\n"
+        val out = socket.getOutputStream()
+        out.write(header.toByteArray(StandardCharsets.US_ASCII))
+        out.write(bytes)
+        out.flush()
+    }
+
+    companion object {
+        fun getLocalIpAddress(): String {
+            return try {
+                var fallback: String? = null
+                val ifaces = NetworkInterface.getNetworkInterfaces() ?: return "nincs Wi-Fi IP"
+                while (ifaces.hasMoreElements()) {
+                    val iface = ifaces.nextElement()
+                    if (iface.isLoopback || !iface.isUp) continue
+                    val addrs = iface.inetAddresses
+                    while (addrs.hasMoreElements()) {
+                        val addr = addrs.nextElement()
+                        if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                            val ip = addr.hostAddress ?: continue
+                            if (iface.name.startsWith("wlan", ignoreCase = true) ||
+                                iface.name.startsWith("eth", ignoreCase = true)
+                            ) {
+                                return ip
+                            }
+                            if (fallback == null) fallback = ip
+                        }
+                    }
+                }
+                fallback ?: "nincs Wi-Fi IP"
+            } catch (_: Exception) {
+                "nincs Wi-Fi IP"
+            }
+        }
+    }
 }
 `;
 
@@ -1202,6 +1508,31 @@ object ManualDialog {
         ).apply { topMargin = dp(12) })
         root.addView(yamlCard)
 
+        // 4. Home Assistant Csengő -> Kapu Kamera felugrás YAML példa
+        addSectionHeader(context, root, "Home Assistant Csengő → Kapu Kamera YAML", ::dp)
+        val doorbellCard = createCard(context, ::dp)
+        doorbellCard.addView(TextView(context).apply {
+            text = AppManual.doorbellAutomationYaml
+            setTextColor(Color.parseColor("#BAE6FD"))
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+        })
+        val copyDoorbellBtn = Button(context).apply {
+            text = "Csengő YAML másolása vágólapra"
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            setOnClickListener {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("HomeFrame Csengő YAML", AppManual.doorbellAutomationYaml))
+                Toast.makeText(context, "Csengő YAML vágólapra másolva", Toast.LENGTH_SHORT).show()
+            }
+        }
+        doorbellCard.addView(copyDoorbellBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+        root.addView(doorbellCard)
+
         val scroll = ScrollView(context).apply {
             addView(root)
         }
@@ -1489,8 +1820,14 @@ object SettingsDialog {
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
         val watchdogInput = addTextField(context, root, "Watchdog újrapróbálkozás (mp)", prefs.watchdogTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
 
-        // 3. Kijelző, fényerő és képernyőkímélő
-        addSectionTitle(context, root, "Fényerő és képernyőkímélő", ::dp)
+        // 3. Kijelző, nagyítás, fényerő és képernyőkímélő
+        addSectionTitle(context, root, "Kijelző, fényerő és képernyőkímélő", ::dp)
+        val zoomSeek = addSliderRow(context, root, "Kijelző nagyítás (Zoom)", prefs.webZoomPercent, 130, "%", ::dp, minVal = 70)
+        val swAutoHome = addSwitchRow(context, root, "Automatikus visszaugrás a főoldalra", "Tétlenség után visszatér a fő HA oldalra (pl. kamerából)", prefs.autoReturnHomeEnabled, ::dp)
+        val autoHomeSecInput = addTextField(context, root, "Visszaugrás ideje (másodperc, 15–1800)", prefs.autoReturnHomeSeconds.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val swDailyRefresh = addSwitchRow(context, root, "Napi hajnali csendes memória-frissítés", "Naponta egyszer tétlenségkor üríti a cache-t és újratölt", prefs.dailyRefreshEnabled, ::dp)
+        val dailyRefreshHourInput = addTextField(context, root, "Napi frissítés órája (0–23)", prefs.dailyRefreshHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+
         val swNightDim = addSwitchRow(context, root, "Éjszakai fényerő-ütemezés", "Automatikus halványítás éjszakára", prefs.nightDimEnabled, ::dp)
         val nightStartInput = addTextField(context, root, "Éjszakai mód kezdete (óra, 0–23)", prefs.nightStartHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
         val nightEndInput = addTextField(context, root, "Éjszakai mód vége (óra, 0–23)", prefs.nightEndHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
@@ -1513,7 +1850,43 @@ object SettingsDialog {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(4); bottomMargin = dp(8) })
 
-        // 4. Akku-védelem & PIN
+        // 4. HA -> Tablet távvezérlés (csengő kamera-felugrás)
+        addSectionTitle(context, root, "HA → Tablet távvezérlés (csengő kamera)", ::dp)
+        val tabletIp = LocalCommandServer.getLocalIpAddress()
+        val remoteInfoBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor(if (prefs.remoteApiEnabled) "#14532D" else "#334155"))
+        }
+        val remoteInfoCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = remoteInfoBg
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        remoteInfoCard.addView(TextView(context).apply {
+            text = "Tablet helyi címe: http://${'$'}tabletIp:${'$'}{prefs.remoteApiPort}"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        remoteInfoCard.addView(TextView(context).apply {
+            text = "Parancsok: /open?path=/dashboard-bmax/kapu-kamera&return_after=45 · /home · /wake · /reload · /brightness?value=80"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11f
+            setPadding(0, dp(4), 0, 0)
+        })
+        root.addView(remoteInfoCard)
+
+        val swRemoteApi = addSwitchRow(context, root, "Helyi távvezérlő szerver engedélyezése", "Csengőre felébred, kamerát nyit, majd visszaugrik", prefs.remoteApiEnabled, ::dp)
+        val remotePortInput = addTextField(context, root, "Távvezérlő port (alap: 2323)", prefs.remoteApiPort.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val remoteTokenInput = addTextField(context, root, "Biztonsági token (?token=... vagy X-HomeFrame-Token)", prefs.remoteApiToken, InputType.TYPE_CLASS_TEXT, ::dp)
+
+        // 5. Akku-védelem & PIN
         addSectionTitle(context, root, "Akkumulátor-védelem és PIN", ::dp)
         val swBattery = addSwitchRow(context, root, "Akkumulátor-jelentés (HA Webhook)", "20%–80% töltésvezérléshez küldi a töltöttséget", prefs.batteryWebhookEnabled, ::dp)
         val webhookInput = addTextField(context, root, "Webhook URL", prefs.batteryWebhookUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
@@ -1615,7 +1988,7 @@ object SettingsDialog {
             })
         }
         versionCard.addView(TextView(context).apply {
-            text = "Akkumulátor: ${'$'}batteryLabel"
+            text = "Akkumulátor: ${'$'}batteryLabel · Helyi IP: ${'$'}tabletIp"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
@@ -1674,6 +2047,11 @@ object SettingsDialog {
             prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked
             prefs.watchdogTimeoutSec = watchdogInput.text.toString().toIntOrNull() ?: prefs.watchdogTimeoutSec
+            prefs.webZoomPercent = (zoomSeek.progress + 70).coerceIn(70, 130)
+            prefs.autoReturnHomeEnabled = swAutoHome.isChecked
+            prefs.autoReturnHomeSeconds = autoHomeSecInput.text.toString().toIntOrNull() ?: prefs.autoReturnHomeSeconds
+            prefs.dailyRefreshEnabled = swDailyRefresh.isChecked
+            prefs.dailyRefreshHour = dailyRefreshHourInput.text.toString().toIntOrNull() ?: prefs.dailyRefreshHour
             prefs.nightDimEnabled = swNightDim.isChecked
             prefs.nightStartHour = nightStartInput.text.toString().toIntOrNull() ?: prefs.nightStartHour
             prefs.nightEndHour = nightEndInput.text.toString().toIntOrNull() ?: prefs.nightEndHour
@@ -1683,6 +2061,9 @@ object SettingsDialog {
             prefs.screensaverMinutes = saverMinInput.text.toString().toIntOrNull() ?: prefs.screensaverMinutes
             prefs.motionWakeEnabled = swMotion.isChecked
             prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
+            prefs.remoteApiEnabled = swRemoteApi.isChecked
+            prefs.remoteApiPort = remotePortInput.text.toString().toIntOrNull() ?: prefs.remoteApiPort
+            prefs.remoteApiToken = remoteTokenInput.text.toString().trim()
             prefs.batteryWebhookEnabled = swBattery.isChecked
             prefs.batteryWebhookUrl = webhookInput.text.toString().trim()
             prefs.batteryIntervalMin = intervalInput.text.toString().toIntOrNull() ?: prefs.batteryIntervalMin
@@ -1801,20 +2182,23 @@ object SettingsDialog {
         initial: Int,
         maxVal: Int,
         unit: String,
-        dp: (Int) -> Int
+        dp: (Int) -> Int,
+        minVal: Int = 0
     ): SeekBar {
+        val clampedInit = initial.coerceIn(minVal, maxVal)
         val labelView = TextView(context).apply {
-            text = "${'$'}label: ${'$'}initial${'$'}unit"
+            text = "${'$'}label: ${'$'}clampedInit${'$'}unit"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 13f
             setPadding(0, dp(4), 0, dp(2))
         }
         val seek = SeekBar(context).apply {
-            max = maxVal
-            progress = initial
+            max = (maxVal - minVal).coerceAtLeast(1)
+            progress = clampedInit - minVal
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
-                    labelView.text = "${'$'}label: ${'$'}progress${'$'}unit"
+                    val actual = progress + minVal
+                    labelView.text = "${'$'}label: ${'$'}actual${'$'}unit"
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -1884,6 +2268,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
@@ -1909,6 +2294,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -1927,6 +2314,8 @@ class MainActivity : AppCompatActivity() {
     private var motionDetector: MotionDetector? = null
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallbackRegistered = false
+    private var remoteServer: LocalCommandServer? = null
+    private var remoteServerPort: Int = -1
 
     private var cornerTapCount = 0
     private var lastCornerTapMs = 0L
@@ -1953,8 +2342,14 @@ class MainActivity : AppCompatActivity() {
             applyBrightnessSchedule()
             updateScreensaverClock()
             checkScreensaverIdle()
-            handler.postDelayed(this, 15_000L)
+            checkAutoReturnHome()
+            checkDailyRefresh()
+            handler.postDelayed(this, 5_000L)
         }
+    }
+
+    private val remoteReturnHomeTask = Runnable {
+        navigateToHaTarget(prefs.haUrl)
     }
 
     private val batteryTicker = object : Runnable {
@@ -2047,6 +2442,9 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         unregisterWifiWatcher()
+        handler.removeCallbacks(remoteReturnHomeTask)
+        remoteServer?.stop()
+        remoteServer = null
         motionDetector?.release()
         webView.destroy()
     }
@@ -2082,6 +2480,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         if (ev?.action == MotionEvent.ACTION_DOWN) {
             lastInteractionMs = System.currentTimeMillis()
+            handler.removeCallbacks(remoteReturnHomeTask)
             if (screensaverLayer.visibility == View.VISIBLE) {
                 wakeFromScreensaver()
                 return true
@@ -2230,6 +2629,7 @@ class MainActivity : AppCompatActivity() {
             (function() {
               window.__hfHideHeader = ${'$'}{prefs.hideHaHeader};
               window.__hfHideSidebar = ${'$'}{prefs.hideHaSidebar};
+              window.__hfZoomPercent = ${'$'}{prefs.webZoomPercent};
 
               function upsertStyle(root, id, css, enabled) {
                 if (!root) return;
@@ -2259,6 +2659,13 @@ class MainActivity : AppCompatActivity() {
 
               function applyHomeFrameChrome() {
                 try {
+                  var zoomPct = Number(window.__hfZoomPercent || 100);
+                  if (zoomPct && zoomPct !== 100) {
+                    document.documentElement.style.zoom = (zoomPct / 100).toFixed(2);
+                  } else {
+                    document.documentElement.style.removeProperty('zoom');
+                  }
+
                   var hideHeader = !!window.__hfHideHeader;
                   var hideSidebar = !!window.__hfHideSidebar;
 
@@ -2410,6 +2817,7 @@ class MainActivity : AppCompatActivity() {
         syncKioskLauncherAlias()
         applyBrightnessSchedule()
         syncMotionDetector()
+        syncRemoteCommandServer()
 
         if (reloadIfUrlChanged && prefs.haUrl != lastLoadedUrl) {
             lastLoadedUrl = prefs.haUrl
@@ -2531,6 +2939,193 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == 101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             syncMotionDetector()
         }
+    }
+
+    private fun normalizeUriPath(rawUrl: String): String {
+        return try {
+            val u = URI(rawUrl)
+            val p = (u.path ?: "/").trimEnd('/').ifEmpty { "/" }
+            val q = u.rawQuery
+            if (q.isNullOrEmpty()) p else "${'$'}p?${'$'}q"
+        } catch (_: Exception) {
+            rawUrl.trim().trimEnd('/')
+        }
+    }
+
+    private fun extractOrigin(rawUrl: String): String? {
+        return try {
+            val u = URI(rawUrl)
+            val scheme = u.scheme ?: return null
+            val host = u.host ?: return null
+            val portPart = if (u.port > 0) ":${'$'}{u.port}" else ""
+            "${'$'}scheme://${'$'}host${'$'}portPart".lowercase(Locale.US)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun navigateToHaTarget(target: String) {
+        val trimmed = target.trim()
+        if (trimmed.isEmpty()) return
+
+        val baseOrigin = extractOrigin(prefs.haUrl)
+        val fullUrl = when {
+            trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            trimmed.startsWith("/") && baseOrigin != null -> "${'$'}baseOrigin${'$'}trimmed"
+            else -> prefs.haUrl
+        }
+
+        val currentOrigin = webView.url?.let { extractOrigin(it) }
+        val targetOrigin = extractOrigin(fullUrl)
+        if (currentOrigin != null && currentOrigin == targetOrigin) {
+            val pathAndQuery = try {
+                val u = URI(fullUrl)
+                val p = (u.rawPath ?: "/").ifEmpty { "/" }
+                val q = u.rawQuery
+                if (q.isNullOrEmpty()) p else "${'$'}p?${'$'}q"
+            } catch (_: Exception) {
+                null
+            }
+            if (pathAndQuery != null) {
+                val quoted = JSONObject.quote(pathAndQuery)
+                val js = """
+                    (function() {
+                      var t = ${'$'}quoted;
+                      if ((window.location.pathname + window.location.search) !== t) {
+                        window.history.pushState(null, '', t);
+                        window.dispatchEvent(new Event('location-changed'));
+                      }
+                    })();
+                """.trimIndent()
+                webView.evaluateJavascript(js, null)
+                lastInteractionMs = System.currentTimeMillis()
+                return
+            }
+        }
+
+        webView.loadUrl(fullUrl)
+        lastInteractionMs = System.currentTimeMillis()
+    }
+
+    private fun checkAutoReturnHome() {
+        if (!prefs.autoReturnHomeEnabled) return
+        if (screensaverLayer.visibility == View.VISIBLE) return
+        val idleMs = System.currentTimeMillis() - lastInteractionMs
+        if (idleMs < prefs.autoReturnHomeSeconds.coerceIn(15, 1800) * 1000L) return
+
+        val currentUrl = webView.url ?: return
+        val homeUrl = prefs.haUrl
+        if (normalizeUriPath(currentUrl) != normalizeUriPath(homeUrl) ||
+            extractOrigin(currentUrl) != extractOrigin(homeUrl)
+        ) {
+            navigateToHaTarget(homeUrl)
+        }
+    }
+
+    private fun checkDailyRefresh() {
+        if (!prefs.dailyRefreshEnabled) return
+        val cal = Calendar.getInstance()
+        if (cal.get(Calendar.HOUR_OF_DAY) != prefs.dailyRefreshHour) return
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+        if (prefs.lastDailyRefreshDay == todayKey) return
+        if (System.currentTimeMillis() - lastInteractionMs < 60_000L) return
+
+        prefs.lastDailyRefreshDay = todayKey
+        webView.clearCache(false)
+        webView.loadUrl(prefs.haUrl)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreenFromRemote() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val wl = pm?.newWakeLock(
+                PowerManager.FULL_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "${APP_META.name}:RemoteWake"
+            )
+            wl?.acquire(3_000L)
+        } catch (_: Exception) {
+        }
+        wakeFromScreensaver()
+        applyBrightnessSchedule()
+    }
+
+    private fun syncRemoteCommandServer() {
+        if (!prefs.remoteApiEnabled) {
+            remoteServer?.stop()
+            remoteServer = null
+            remoteServerPort = -1
+            return
+        }
+        val desiredPort = prefs.remoteApiPort.coerceIn(1024, 65535)
+        if (remoteServer != null && remoteServerPort == desiredPort) return
+
+        remoteServer?.stop()
+        val server = LocalCommandServer(
+            port = desiredPort,
+            tokenProvider = { prefs.remoteApiToken },
+            listener = object : LocalCommandServer.Listener {
+                override fun onWakeRequested() {
+                    runOnUiThread { wakeScreenFromRemote() }
+                }
+
+                override fun onHomeRequested() {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        wakeScreenFromRemote()
+                        navigateToHaTarget(prefs.haUrl)
+                    }
+                }
+
+                override fun onReloadRequested() {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        webView.loadUrl(prefs.haUrl)
+                    }
+                }
+
+                override fun onOpenRequested(target: String, returnAfterSec: Int) {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        wakeScreenFromRemote()
+                        navigateToHaTarget(target)
+                        if (returnAfterSec > 0) {
+                            handler.postDelayed(remoteReturnHomeTask, returnAfterSec * 1000L)
+                        }
+                    }
+                }
+
+                override fun onBrightnessRequested(percent: Int) {
+                    runOnUiThread {
+                        val lp = window.attributes
+                        lp.screenBrightness = (percent / 100f).coerceIn(0.01f, 1.0f)
+                        window.attributes = lp
+                    }
+                }
+
+                override fun getStatusJson(): String {
+                    val batt = BatteryReporter.readBatteryState(this@MainActivity)
+                    return JSONObject()
+                        .put("ok", true)
+                        .put("app", "${APP_META.name}")
+                        .put("version", BuildConfig.VERSION_NAME)
+                        .put("build", BuildConfig.VERSION_CODE)
+                        .put("ip", LocalCommandServer.getLocalIpAddress())
+                        .put("port", desiredPort)
+                        .put("battery", batt.level)
+                        .put("charging", batt.charging)
+                        .put("screensaver", screensaverLayer.visibility == View.VISIBLE)
+                        .put("zoom", prefs.webZoomPercent)
+                        .toString()
+                }
+            }
+        )
+        remoteServer = server
+        remoteServerPort = desiredPort
+        server.start()
     }
 }
 `;
@@ -2692,8 +3287,10 @@ Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (And
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)
 - Külön kapcsolható HA felső fejléc és bal oldalsáv elrejtés
 - Hardveres videó-gyorsítás és Chrome-kompatibilis WebRTC kamerakép
+- HA → Tablet helyi távvezérlő szerver (csengőre felébred, megnyitja a kamerát, majd visszaugrik)
+- Automatikus visszaugrás a főoldalra tétlenség után, napi hajnali csendes memória-frissítés, kijelző Zoom (70%–130%)
 - Watchdog automatikus újracsatlakozás, éjszakai fényerő-ütemezés, sötét óra képernyőkímélő
-- Opcionális elülső kamerás mozgásérzékelés és 20%–80% akku-védelmi HA Webhook
+- Opcionális elülső kamerás mozgásérzékelés, 20%–80% akku-védelmi HA Webhook és 1-gombos GitHub OTA frissítés
 - Beépített, verziókövetett magyar felhasználói kézikönyv offline
 
 ## Törlés nélküli APK frissítések (egyszeri 1-kattintásos kulcsgenerálás)

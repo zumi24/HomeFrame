@@ -119,6 +119,31 @@ object ManualDialog {
         ).apply { topMargin = dp(12) })
         root.addView(yamlCard)
 
+        // 4. Home Assistant Csengő -> Kapu Kamera felugrás YAML példa
+        addSectionHeader(context, root, "Home Assistant Csengő → Kapu Kamera YAML", ::dp)
+        val doorbellCard = createCard(context, ::dp)
+        doorbellCard.addView(TextView(context).apply {
+            text = AppManual.doorbellAutomationYaml
+            setTextColor(Color.parseColor("#BAE6FD"))
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+        })
+        val copyDoorbellBtn = Button(context).apply {
+            text = "Csengő YAML másolása vágólapra"
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            setOnClickListener {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("HomeFrame Csengő YAML", AppManual.doorbellAutomationYaml))
+                Toast.makeText(context, "Csengő YAML vágólapra másolva", Toast.LENGTH_SHORT).show()
+            }
+        }
+        doorbellCard.addView(copyDoorbellBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+        root.addView(doorbellCard)
+
         val scroll = ScrollView(context).apply {
             addView(root)
         }

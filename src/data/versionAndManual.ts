@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.8',
-  versionCode: 9,
+  versionName: '1.1.0',
+  versionCode: 10,
   releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
@@ -32,6 +32,14 @@ export interface HomeFrameConfig {
   watchdogTimeoutSec: number;
   hideHaHeader: boolean;
   hideHaSidebar: boolean;
+  webZoomPercent: number;
+  autoReturnHomeEnabled: boolean;
+  autoReturnHomeSeconds: number;
+  dailyRefreshEnabled: boolean;
+  dailyRefreshHour: number;
+  remoteApiEnabled: boolean;
+  remoteApiPort: number;
+  remoteApiToken: string;
   nightDimEnabled: boolean;
   nightStartHour: number;
   nightEndHour: number;
@@ -60,6 +68,14 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   watchdogTimeoutSec: 15,
   hideHaHeader: false,
   hideHaSidebar: false,
+  webZoomPercent: 100,
+  autoReturnHomeEnabled: false,
+  autoReturnHomeSeconds: 120,
+  dailyRefreshEnabled: true,
+  dailyRefreshHour: 3,
+  remoteApiEnabled: false,
+  remoteApiPort: 2323,
+  remoteApiToken: 'homeframe123',
   nightDimEnabled: true,
   nightStartHour: 22,
   nightEndHour: 7,
@@ -87,6 +103,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.1.0',
+    versionCode: 10,
+    date: '2026-12-24',
+    summary: 'Automatikus főoldalra visszaugrás, HA távvezérlő szerver (csengő kamera-felugráshoz), napi memória-frissítés és WebView nagyítás',
+    changes: [
+      'Automatikus visszaugrás a főoldalra (Auto-Return Home): megadott tétlenségi idő (pl. 120 mp) után gyors SPA váltással visszatér a főképernyőre, így a kamera stream sem marad nyitva.',
+      'Beépített helyi HA → Tablet parancsfogadó szerver (port 2323, token védelemmel): Home Assistant automatizálásból felébreszthető a kijelző és csöngetéskor azonnal megnyitható a Kapu Kamera oldal (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd magától visszaugrik.',
+      'Napi hajnali csendes memória-frissítés (pl. 03:00-kor): tétlen állapotban naponta egyszer kitisztítja a WebView gyorsítótárát és újratölt, így 24/7 futásnál is gyors marad a tablet.',
+      'Kijelző nagyítás (WebView Zoom csúszka, 70%–130%): élőben méretezi a teljes dashboardot YAML-módosítás nélkül, különböző méretű tabletekhez.',
+      'Beépített offline kézikönyv (csengő kamera-felugrás HA YAML példával) és verziótörténet frissítve v1.1.0-ra.',
+    ],
+  },
   {
     versionName: '1.0.8',
     versionCode: 9,
@@ -266,6 +295,26 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Induláskor ellenőrzi a megadott GitHub repó legfrissebb Release kiadását, és ha új verzió van, értesít. A rejtett menüből bármikor egy gombnyomással letölthető és telepíthető az új APK.',
       },
       {
+        title: 'Automatikus visszaugrás a főoldalra (Auto-Return Home)',
+        detail:
+          'Ha megnyitottál egy aloldalt (pl. Kapu Kamera, Locsoló vagy Receptek) és a megadott másodpercig nem érsz a kijelzőhöz, a HomeFrame villámgyorsan visszaugrik az alapértelmezett főoldalra, így a kamera stream sem marad feleslegesen nyitva.',
+      },
+      {
+        title: 'HA → Tablet távvezérlés (csengő kamera-felugrás)',
+        detail:
+          'Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd 45 mp múlva magától visszaugrik.',
+      },
+      {
+        title: 'Napi hajnali csendes memória-frissítés',
+        detail:
+          'A megadott órában (pl. 03:00-kor), amikor senki nem használja a tabletet, naponta egyszer kitisztítja a WebView gyorsítótárát és újratölti a dashboardot. Így 24/7 futásnál hónapokon át gyors marad a BMAX.',
+      },
+      {
+        title: 'Kijelző nagyítás (WebView Zoom, 70%–130%)',
+        detail:
+          'Élőben nagyítja vagy kicsinyíti a teljes Home Assistant felületet YAML-módosítás nélkül. Különböző felbontású tableteken egyetlen csúszkával beállítható az ideális méret.',
+      },
+      {
         title: 'Watchdog (öngyógyítás)',
         detail:
           'Figyeli a betöltési és hálózati hibákat, és újraindítás után a Wi-Fi felcsatlakozásakor azonnal betölti a dashboardot. Ha a Home Assistant újraindul, a megadott másodperc után csendben újratölt.',
@@ -311,7 +360,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       {
         title: 'Gyári zárképernyő eltüntetése újraindításkor',
         detail:
-          'A v1.0.7 automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót.',
+          'A v1.0.7+ automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót.',
       },
       {
         title: 'Miért kért még egyszer törlést a frissítés?',
@@ -358,3 +407,25 @@ action:
             target:
               entity_id: switch.fali_tablet_tolto
 mode: single`;
+
+export const HA_DOORBELL_YAML = `# 1) Home Assistant configuration.yaml (írd át a BMAX IP-címét és tokent!):
+rest_command:
+  bmax_kapu_kamera:
+    url: "http://192.168.50.XX:2323/open?path=/dashboard-bmax/kapu-kamera&return_after=45&token=homeframe123"
+    method: GET
+  bmax_fooldal:
+    url: "http://192.168.50.XX:2323/home?token=homeframe123"
+    method: GET
+  bmax_ebresztes:
+    url: "http://192.168.50.XX:2323/wake?token=homeframe123"
+    method: GET
+
+# 2) Automatizálás csengőre (felébreszti a BMAX-et, megnyitja a kamerát 45 mp-re):
+alias: "Csengő -> BMAX Kapu Kamera felugrás"
+trigger:
+  - platform: state
+    entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra
+    to: "on"
+action:
+  - service: rest_command.bmax_kapu_kamera
+mode: restart`;

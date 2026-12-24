@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
@@ -42,6 +43,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -60,6 +63,8 @@ class MainActivity : AppCompatActivity() {
     private var motionDetector: MotionDetector? = null
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallbackRegistered = false
+    private var remoteServer: LocalCommandServer? = null
+    private var remoteServerPort: Int = -1
 
     private var cornerTapCount = 0
     private var lastCornerTapMs = 0L
@@ -86,8 +91,14 @@ class MainActivity : AppCompatActivity() {
             applyBrightnessSchedule()
             updateScreensaverClock()
             checkScreensaverIdle()
-            handler.postDelayed(this, 15_000L)
+            checkAutoReturnHome()
+            checkDailyRefresh()
+            handler.postDelayed(this, 5_000L)
         }
+    }
+
+    private val remoteReturnHomeTask = Runnable {
+        navigateToHaTarget(prefs.haUrl)
     }
 
     private val batteryTicker = object : Runnable {
@@ -180,6 +191,9 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         unregisterWifiWatcher()
+        handler.removeCallbacks(remoteReturnHomeTask)
+        remoteServer?.stop()
+        remoteServer = null
         motionDetector?.release()
         webView.destroy()
     }
@@ -215,6 +229,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         if (ev?.action == MotionEvent.ACTION_DOWN) {
             lastInteractionMs = System.currentTimeMillis()
+            handler.removeCallbacks(remoteReturnHomeTask)
             if (screensaverLayer.visibility == View.VISIBLE) {
                 wakeFromScreensaver()
                 return true
@@ -363,6 +378,7 @@ class MainActivity : AppCompatActivity() {
             (function() {
               window.__hfHideHeader = ${prefs.hideHaHeader};
               window.__hfHideSidebar = ${prefs.hideHaSidebar};
+              window.__hfZoomPercent = ${prefs.webZoomPercent};
 
               function upsertStyle(root, id, css, enabled) {
                 if (!root) return;
@@ -392,6 +408,13 @@ class MainActivity : AppCompatActivity() {
 
               function applyHomeFrameChrome() {
                 try {
+                  var zoomPct = Number(window.__hfZoomPercent || 100);
+                  if (zoomPct && zoomPct !== 100) {
+                    document.documentElement.style.zoom = (zoomPct / 100).toFixed(2);
+                  } else {
+                    document.documentElement.style.removeProperty('zoom');
+                  }
+
                   var hideHeader = !!window.__hfHideHeader;
                   var hideSidebar = !!window.__hfHideSidebar;
 
@@ -543,6 +566,7 @@ class MainActivity : AppCompatActivity() {
         syncKioskLauncherAlias()
         applyBrightnessSchedule()
         syncMotionDetector()
+        syncRemoteCommandServer()
 
         if (reloadIfUrlChanged && prefs.haUrl != lastLoadedUrl) {
             lastLoadedUrl = prefs.haUrl
@@ -664,5 +688,192 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == 101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             syncMotionDetector()
         }
+    }
+
+    private fun normalizeUriPath(rawUrl: String): String {
+        return try {
+            val u = URI(rawUrl)
+            val p = (u.path ?: "/").trimEnd('/').ifEmpty { "/" }
+            val q = u.rawQuery
+            if (q.isNullOrEmpty()) p else "$p?$q"
+        } catch (_: Exception) {
+            rawUrl.trim().trimEnd('/')
+        }
+    }
+
+    private fun extractOrigin(rawUrl: String): String? {
+        return try {
+            val u = URI(rawUrl)
+            val scheme = u.scheme ?: return null
+            val host = u.host ?: return null
+            val portPart = if (u.port > 0) ":${u.port}" else ""
+            "$scheme://$host$portPart".lowercase(Locale.US)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun navigateToHaTarget(target: String) {
+        val trimmed = target.trim()
+        if (trimmed.isEmpty()) return
+
+        val baseOrigin = extractOrigin(prefs.haUrl)
+        val fullUrl = when {
+            trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            trimmed.startsWith("/") && baseOrigin != null -> "$baseOrigin$trimmed"
+            else -> prefs.haUrl
+        }
+
+        val currentOrigin = webView.url?.let { extractOrigin(it) }
+        val targetOrigin = extractOrigin(fullUrl)
+        if (currentOrigin != null && currentOrigin == targetOrigin) {
+            val pathAndQuery = try {
+                val u = URI(fullUrl)
+                val p = (u.rawPath ?: "/").ifEmpty { "/" }
+                val q = u.rawQuery
+                if (q.isNullOrEmpty()) p else "$p?$q"
+            } catch (_: Exception) {
+                null
+            }
+            if (pathAndQuery != null) {
+                val quoted = JSONObject.quote(pathAndQuery)
+                val js = """
+                    (function() {
+                      var t = $quoted;
+                      if ((window.location.pathname + window.location.search) !== t) {
+                        window.history.pushState(null, '', t);
+                        window.dispatchEvent(new Event('location-changed'));
+                      }
+                    })();
+                """.trimIndent()
+                webView.evaluateJavascript(js, null)
+                lastInteractionMs = System.currentTimeMillis()
+                return
+            }
+        }
+
+        webView.loadUrl(fullUrl)
+        lastInteractionMs = System.currentTimeMillis()
+    }
+
+    private fun checkAutoReturnHome() {
+        if (!prefs.autoReturnHomeEnabled) return
+        if (screensaverLayer.visibility == View.VISIBLE) return
+        val idleMs = System.currentTimeMillis() - lastInteractionMs
+        if (idleMs < prefs.autoReturnHomeSeconds.coerceIn(15, 1800) * 1000L) return
+
+        val currentUrl = webView.url ?: return
+        val homeUrl = prefs.haUrl
+        if (normalizeUriPath(currentUrl) != normalizeUriPath(homeUrl) ||
+            extractOrigin(currentUrl) != extractOrigin(homeUrl)
+        ) {
+            navigateToHaTarget(homeUrl)
+        }
+    }
+
+    private fun checkDailyRefresh() {
+        if (!prefs.dailyRefreshEnabled) return
+        val cal = Calendar.getInstance()
+        if (cal.get(Calendar.HOUR_OF_DAY) != prefs.dailyRefreshHour) return
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+        if (prefs.lastDailyRefreshDay == todayKey) return
+        if (System.currentTimeMillis() - lastInteractionMs < 60_000L) return
+
+        prefs.lastDailyRefreshDay = todayKey
+        webView.clearCache(false)
+        webView.loadUrl(prefs.haUrl)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreenFromRemote() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val wl = pm?.newWakeLock(
+                PowerManager.FULL_WAKE_LOCK or
+                    PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "HomeFrame:RemoteWake"
+            )
+            wl?.acquire(3_000L)
+        } catch (_: Exception) {
+        }
+        wakeFromScreensaver()
+        applyBrightnessSchedule()
+    }
+
+    private fun syncRemoteCommandServer() {
+        if (!prefs.remoteApiEnabled) {
+            remoteServer?.stop()
+            remoteServer = null
+            remoteServerPort = -1
+            return
+        }
+        val desiredPort = prefs.remoteApiPort.coerceIn(1024, 65535)
+        if (remoteServer != null && remoteServerPort == desiredPort) return
+
+        remoteServer?.stop()
+        val server = LocalCommandServer(
+            port = desiredPort,
+            tokenProvider = { prefs.remoteApiToken },
+            listener = object : LocalCommandServer.Listener {
+                override fun onWakeRequested() {
+                    runOnUiThread { wakeScreenFromRemote() }
+                }
+
+                override fun onHomeRequested() {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        wakeScreenFromRemote()
+                        navigateToHaTarget(prefs.haUrl)
+                    }
+                }
+
+                override fun onReloadRequested() {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        webView.loadUrl(prefs.haUrl)
+                    }
+                }
+
+                override fun onOpenRequested(target: String, returnAfterSec: Int) {
+                    runOnUiThread {
+                        handler.removeCallbacks(remoteReturnHomeTask)
+                        wakeScreenFromRemote()
+                        navigateToHaTarget(target)
+                        if (returnAfterSec > 0) {
+                            handler.postDelayed(remoteReturnHomeTask, returnAfterSec * 1000L)
+                        }
+                    }
+                }
+
+                override fun onBrightnessRequested(percent: Int) {
+                    runOnUiThread {
+                        val lp = window.attributes
+                        lp.screenBrightness = (percent / 100f).coerceIn(0.01f, 1.0f)
+                        window.attributes = lp
+                    }
+                }
+
+                override fun getStatusJson(): String {
+                    val batt = BatteryReporter.readBatteryState(this@MainActivity)
+                    return JSONObject()
+                        .put("ok", true)
+                        .put("app", "HomeFrame")
+                        .put("version", BuildConfig.VERSION_NAME)
+                        .put("build", BuildConfig.VERSION_CODE)
+                        .put("ip", LocalCommandServer.getLocalIpAddress())
+                        .put("port", desiredPort)
+                        .put("battery", batt.level)
+                        .put("charging", batt.charging)
+                        .put("screensaver", screensaverLayer.visibility == View.VISIBLE)
+                        .put("zoom", prefs.webZoomPercent)
+                        .toString()
+                }
+            }
+        )
+        remoteServer = server
+        remoteServerPort = desiredPort
+        server.start()
     }
 }

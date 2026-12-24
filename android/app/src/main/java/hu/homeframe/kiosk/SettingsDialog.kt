@@ -232,8 +232,14 @@ object SettingsDialog {
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
         val watchdogInput = addTextField(context, root, "Watchdog újrapróbálkozás (mp)", prefs.watchdogTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
 
-        // 3. Kijelző, fényerő és képernyőkímélő
-        addSectionTitle(context, root, "Fényerő és képernyőkímélő", ::dp)
+        // 3. Kijelző, nagyítás, fényerő és képernyőkímélő
+        addSectionTitle(context, root, "Kijelző, fényerő és képernyőkímélő", ::dp)
+        val zoomSeek = addSliderRow(context, root, "Kijelző nagyítás (Zoom)", prefs.webZoomPercent, 130, "%", ::dp, minVal = 70)
+        val swAutoHome = addSwitchRow(context, root, "Automatikus visszaugrás a főoldalra", "Tétlenség után visszatér a fő HA oldalra (pl. kamerából)", prefs.autoReturnHomeEnabled, ::dp)
+        val autoHomeSecInput = addTextField(context, root, "Visszaugrás ideje (másodperc, 15–1800)", prefs.autoReturnHomeSeconds.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val swDailyRefresh = addSwitchRow(context, root, "Napi hajnali csendes memória-frissítés", "Naponta egyszer tétlenségkor üríti a cache-t és újratölt", prefs.dailyRefreshEnabled, ::dp)
+        val dailyRefreshHourInput = addTextField(context, root, "Napi frissítés órája (0–23)", prefs.dailyRefreshHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+
         val swNightDim = addSwitchRow(context, root, "Éjszakai fényerő-ütemezés", "Automatikus halványítás éjszakára", prefs.nightDimEnabled, ::dp)
         val nightStartInput = addTextField(context, root, "Éjszakai mód kezdete (óra, 0–23)", prefs.nightStartHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
         val nightEndInput = addTextField(context, root, "Éjszakai mód vége (óra, 0–23)", prefs.nightEndHour.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
@@ -256,7 +262,43 @@ object SettingsDialog {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(4); bottomMargin = dp(8) })
 
-        // 4. Akku-védelem & PIN
+        // 4. HA -> Tablet távvezérlés (csengő kamera-felugrás)
+        addSectionTitle(context, root, "HA → Tablet távvezérlés (csengő kamera)", ::dp)
+        val tabletIp = LocalCommandServer.getLocalIpAddress()
+        val remoteInfoBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor(if (prefs.remoteApiEnabled) "#14532D" else "#334155"))
+        }
+        val remoteInfoCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = remoteInfoBg
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        remoteInfoCard.addView(TextView(context).apply {
+            text = "Tablet helyi címe: http://$tabletIp:${prefs.remoteApiPort}"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        remoteInfoCard.addView(TextView(context).apply {
+            text = "Parancsok: /open?path=/dashboard-bmax/kapu-kamera&return_after=45 · /home · /wake · /reload · /brightness?value=80"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11f
+            setPadding(0, dp(4), 0, 0)
+        })
+        root.addView(remoteInfoCard)
+
+        val swRemoteApi = addSwitchRow(context, root, "Helyi távvezérlő szerver engedélyezése", "Csengőre felébred, kamerát nyit, majd visszaugrik", prefs.remoteApiEnabled, ::dp)
+        val remotePortInput = addTextField(context, root, "Távvezérlő port (alap: 2323)", prefs.remoteApiPort.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
+        val remoteTokenInput = addTextField(context, root, "Biztonsági token (?token=... vagy X-HomeFrame-Token)", prefs.remoteApiToken, InputType.TYPE_CLASS_TEXT, ::dp)
+
+        // 5. Akku-védelem & PIN
         addSectionTitle(context, root, "Akkumulátor-védelem és PIN", ::dp)
         val swBattery = addSwitchRow(context, root, "Akkumulátor-jelentés (HA Webhook)", "20%–80% töltésvezérléshez küldi a töltöttséget", prefs.batteryWebhookEnabled, ::dp)
         val webhookInput = addTextField(context, root, "Webhook URL", prefs.batteryWebhookUrl, InputType.TYPE_TEXT_VARIATION_URI, ::dp)
@@ -358,7 +400,7 @@ object SettingsDialog {
             })
         }
         versionCard.addView(TextView(context).apply {
-            text = "Akkumulátor: $batteryLabel"
+            text = "Akkumulátor: $batteryLabel · Helyi IP: $tabletIp"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             setPadding(0, dp(2), 0, 0)
@@ -417,6 +459,11 @@ object SettingsDialog {
             prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked
             prefs.watchdogTimeoutSec = watchdogInput.text.toString().toIntOrNull() ?: prefs.watchdogTimeoutSec
+            prefs.webZoomPercent = (zoomSeek.progress + 70).coerceIn(70, 130)
+            prefs.autoReturnHomeEnabled = swAutoHome.isChecked
+            prefs.autoReturnHomeSeconds = autoHomeSecInput.text.toString().toIntOrNull() ?: prefs.autoReturnHomeSeconds
+            prefs.dailyRefreshEnabled = swDailyRefresh.isChecked
+            prefs.dailyRefreshHour = dailyRefreshHourInput.text.toString().toIntOrNull() ?: prefs.dailyRefreshHour
             prefs.nightDimEnabled = swNightDim.isChecked
             prefs.nightStartHour = nightStartInput.text.toString().toIntOrNull() ?: prefs.nightStartHour
             prefs.nightEndHour = nightEndInput.text.toString().toIntOrNull() ?: prefs.nightEndHour
@@ -426,6 +473,9 @@ object SettingsDialog {
             prefs.screensaverMinutes = saverMinInput.text.toString().toIntOrNull() ?: prefs.screensaverMinutes
             prefs.motionWakeEnabled = swMotion.isChecked
             prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
+            prefs.remoteApiEnabled = swRemoteApi.isChecked
+            prefs.remoteApiPort = remotePortInput.text.toString().toIntOrNull() ?: prefs.remoteApiPort
+            prefs.remoteApiToken = remoteTokenInput.text.toString().trim()
             prefs.batteryWebhookEnabled = swBattery.isChecked
             prefs.batteryWebhookUrl = webhookInput.text.toString().trim()
             prefs.batteryIntervalMin = intervalInput.text.toString().toIntOrNull() ?: prefs.batteryIntervalMin
@@ -544,20 +594,23 @@ object SettingsDialog {
         initial: Int,
         maxVal: Int,
         unit: String,
-        dp: (Int) -> Int
+        dp: (Int) -> Int,
+        minVal: Int = 0
     ): SeekBar {
+        val clampedInit = initial.coerceIn(minVal, maxVal)
         val labelView = TextView(context).apply {
-            text = "$label: $initial$unit"
+            text = "$label: $clampedInit$unit"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 13f
             setPadding(0, dp(4), 0, dp(2))
         }
         val seek = SeekBar(context).apply {
-            max = maxVal
-            progress = initial
+            max = (maxVal - minVal).coerceAtLeast(1)
+            progress = clampedInit - minVal
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
-                    labelView.text = "$label: $progress$unit"
+                    val actual = progress + minVal
+                    labelView.text = "$label: $actual$unit"
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}

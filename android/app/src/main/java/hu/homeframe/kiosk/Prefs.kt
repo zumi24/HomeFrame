@@ -108,4 +108,41 @@ class Prefs(context: Context) {
     var autoUpdateCheckEnabled: Boolean
         get() = sp.getBoolean("auto_update_check_enabled", true)
         set(value) = sp.edit().putBoolean("auto_update_check_enabled", value).apply()
+
+    var webZoomPercent: Int
+        get() = sp.getInt("web_zoom_percent", 100).coerceIn(70, 130)
+        set(value) = sp.edit().putInt("web_zoom_percent", value.coerceIn(70, 130)).apply()
+
+    var autoReturnHomeEnabled: Boolean
+        get() = sp.getBoolean("auto_return_home_enabled", false)
+        set(value) = sp.edit().putBoolean("auto_return_home_enabled", value).apply()
+
+    var autoReturnHomeSeconds: Int
+        get() = sp.getInt("auto_return_home_seconds", 120).coerceIn(15, 1800)
+        set(value) = sp.edit().putInt("auto_return_home_seconds", value.coerceIn(15, 1800)).apply()
+
+    var dailyRefreshEnabled: Boolean
+        get() = sp.getBoolean("daily_refresh_enabled", true)
+        set(value) = sp.edit().putBoolean("daily_refresh_enabled", value).apply()
+
+    var dailyRefreshHour: Int
+        get() = sp.getInt("daily_refresh_hour", 3).coerceIn(0, 23)
+        set(value) = sp.edit().putInt("daily_refresh_hour", value.coerceIn(0, 23)).apply()
+
+    var lastDailyRefreshDay: String
+        get() = sp.getString("last_daily_refresh_day", "") ?: ""
+        set(value) = sp.edit().putString("last_daily_refresh_day", value).apply()
+
+    var remoteApiEnabled: Boolean
+        get() = sp.getBoolean("remote_api_enabled", false)
+        set(value) = sp.edit().putBoolean("remote_api_enabled", value).apply()
+
+    var remoteApiPort: Int
+        get() = sp.getInt("remote_api_port", 2323).coerceIn(1024, 65535)
+        set(value) = sp.edit().putInt("remote_api_port", value.coerceIn(1024, 65535)).apply()
+
+    var remoteApiToken: String
+        get() = sp.getString("remote_api_token", "homeframe123")
+            ?: "homeframe123"
+        set(value) = sp.edit().putString("remote_api_token", value.trim()).apply()
 }
