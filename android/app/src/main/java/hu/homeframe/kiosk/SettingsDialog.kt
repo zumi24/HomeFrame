@@ -287,7 +287,7 @@ object SettingsDialog {
             setTypeface(typeface, Typeface.BOLD)
         })
         remoteInfoCard.addView(TextView(context).apply {
-            text = "Parancsok: /open?path=/dashboard-bmax/kapu-kamera&return_after=45 · /home · /wake · /reload · /brightness?value=80"
+            text = "Parancsok: /open?path=/dashboard-bmax/kapu-kamera · /home · /wake · /reload · /brightness?value=80"
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 11f
             setPadding(0, dp(4), 0, 0)
@@ -295,6 +295,24 @@ object SettingsDialog {
         root.addView(remoteInfoCard)
 
         val swRemoteApi = addSwitchRow(context, root, "Helyi távvezérlő szerver engedélyezése", "Csengőre felébred, kamerát nyit, majd visszaugrik", prefs.remoteApiEnabled, ::dp)
+        val remoteReturnSeek = addSliderRow(
+            context,
+            root,
+            "Csengő / kamera nyitva tartási idő",
+            prefs.remoteReturnHomeSeconds,
+            300,
+            " mp",
+            ::dp,
+            minVal = 15,
+            step = 15,
+            valueFormatter = { sec ->
+                when {
+                    sec < 60 -> "$sec mp"
+                    sec % 60 == 0 -> "${sec / 60} perc ($sec mp)"
+                    else -> "${sec / 60} p ${sec % 60} mp"
+                }
+            }
+        )
         val remotePortInput = addTextField(context, root, "Távvezérlő port (alap: 2323)", prefs.remoteApiPort.toString(), InputType.TYPE_CLASS_NUMBER, ::dp)
         val remoteTokenInput = addTextField(context, root, "Biztonsági token (?token=... vagy X-HomeFrame-Token)", prefs.remoteApiToken, InputType.TYPE_CLASS_TEXT, ::dp)
 
@@ -474,6 +492,7 @@ object SettingsDialog {
             prefs.motionWakeEnabled = swMotion.isChecked
             prefs.motionSensitivity = motionSensSeek.progress.coerceAtLeast(10)
             prefs.remoteApiEnabled = swRemoteApi.isChecked
+            prefs.remoteReturnHomeSeconds = (15 + (remoteReturnSeek.progress * 15)).coerceIn(15, 300)
             prefs.remoteApiPort = remotePortInput.text.toString().toIntOrNull() ?: prefs.remoteApiPort
             prefs.remoteApiToken = remoteTokenInput.text.toString().trim()
             prefs.batteryWebhookEnabled = swBattery.isChecked
@@ -595,22 +614,26 @@ object SettingsDialog {
         maxVal: Int,
         unit: String,
         dp: (Int) -> Int,
-        minVal: Int = 0
+        minVal: Int = 0,
+        step: Int = 1,
+        valueFormatter: ((Int) -> String)? = null
     ): SeekBar {
+        val safeStep = step.coerceAtLeast(1)
         val clampedInit = initial.coerceIn(minVal, maxVal)
+        fun formatVal(v: Int): String = valueFormatter?.invoke(v) ?: "$v$unit"
         val labelView = TextView(context).apply {
-            text = "$label: $clampedInit$unit"
+            text = "$label: ${formatVal(clampedInit)}"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 13f
             setPadding(0, dp(4), 0, dp(2))
         }
         val seek = SeekBar(context).apply {
-            max = (maxVal - minVal).coerceAtLeast(1)
-            progress = clampedInit - minVal
+            max = ((maxVal - minVal) / safeStep).coerceAtLeast(1)
+            progress = ((clampedInit - minVal) / safeStep).coerceIn(0, max)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val actual = progress + minVal
-                    labelView.text = "$label: $actual$unit"
+                    val actual = (minVal + (progress * safeStep)).coerceIn(minVal, maxVal)
+                    labelView.text = "$label: ${formatVal(actual)}"
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}

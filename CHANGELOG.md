@@ -2,6 +2,14 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.1.1 (build 11) — 2026-12-24
+
+Állítható csengő kamera-visszaugrási idő (15 mp – 5 perc) közvetlenül a rejtett menüben és több tabletes csengő-támogatás
+
+- Új „Csengő / távnyitás kamera időtartama” csúszka a rejtett menüben (15 másodperctől egészen 5 percig / 300 mp-ig): tabletenként külön állítható, mennyi ideig maradjon nyitva a kapukamera visszaugrás előtt.
+- Ha a Home Assistant URL-jében nincs külön return_after megadva, a tablet automatikusan a saját rejtett menüjében beállított időt használja — így nem kell a HA-t szerkeszteni az idő módosításához.
+- Két- vagy többtabletes csengő-automatizálás leírás és frissített YAML minta a beépített offline kézikönyvben.
+
 ## v1.1.0 (build 10) — 2026-12-24
 
 Automatikus főoldalra visszaugrás, HA távvezérlő szerver (csengő kamera-felugráshoz), napi memória-frissítés és WebView nagyítás

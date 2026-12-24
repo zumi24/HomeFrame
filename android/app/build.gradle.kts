@@ -13,8 +13,8 @@ android {
         applicationId = "hu.homeframe.kiosk"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.1.0"
+        versionCode = 11
+        versionName = "1.1.1"
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH")

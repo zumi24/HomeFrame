@@ -788,6 +788,31 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             checked={config.remoteApiEnabled}
                             onChange={(v) => updateField('remoteApiEnabled', v)}
                           />
+                          <div className="px-3.5 py-2.5 rounded-xl bg-[#111827] border border-slate-800 space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-white">
+                                Csengő / kamera nyitva tartási idő
+                              </span>
+                              <span className="font-mono text-sky-400 tabular-nums">
+                                {config.remoteReturnHomeSeconds < 60
+                                  ? `${config.remoteReturnHomeSeconds} mp`
+                                  : config.remoteReturnHomeSeconds % 60 === 0
+                                    ? `${config.remoteReturnHomeSeconds / 60} perc`
+                                    : `${Math.floor(config.remoteReturnHomeSeconds / 60)} p ${config.remoteReturnHomeSeconds % 60} mp`}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={15}
+                              max={300}
+                              step={15}
+                              value={config.remoteReturnHomeSeconds}
+                              onChange={(e) =>
+                                updateField('remoteReturnHomeSeconds', Number(e.target.value))
+                              }
+                              className="w-full accent-sky-500 cursor-pointer"
+                            />
+                          </div>
                           <TabletToggleRow
                             title="Éjszakai fényerő-ütemezés"
                             subtitle={`${config.nightStartHour}:00–${config.nightEndHour}:00 között ${config.nightBrightness}%, nappal ${config.dayBrightness}%`}

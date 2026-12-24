@@ -24,7 +24,7 @@ class LocalCommandServer(
         fun onWakeRequested()
         fun onHomeRequested()
         fun onReloadRequested()
-        fun onOpenRequested(target: String, returnAfterSec: Int)
+        fun onOpenRequested(target: String, returnAfterSec: Int?)
         fun onBrightnessRequested(percent: Int)
         fun getStatusJson(): String
     }
@@ -136,8 +136,12 @@ class LocalCommandServer(
                     }
                     "/open" -> {
                         val target = (query["path"] ?: query["url"] ?: "").trim()
-                        val returnAfter = (query["return_after"] ?: query["return"] ?: "0")
-                            .toIntOrNull()?.coerceIn(0, 3600) ?: 0
+                        val rawReturn = (query["return_after"] ?: query["return"])?.trim()
+                        val returnAfter: Int? = if (rawReturn.isNullOrEmpty()) {
+                            null
+                        } else {
+                            rawReturn.toIntOrNull()?.coerceIn(0, 3600)
+                        }
                         val allowed = target.isNotEmpty() && (
                             target.startsWith("/") ||
                                 target.startsWith("http://", ignoreCase = true) ||
@@ -160,7 +164,7 @@ class LocalCommandServer(
                                     .put("ok", true)
                                     .put("action", "open")
                                     .put("target", target)
-                                    .put("return_after", returnAfter)
+                                    .put("return_after", returnAfter ?: "tablet_menu")
                                     .toString()
                             )
                         }

@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.1.0',
-  versionCode: 10,
+  versionName: '1.1.1',
+  versionCode: 11,
   releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
@@ -40,6 +40,7 @@ export interface HomeFrameConfig {
   remoteApiEnabled: boolean;
   remoteApiPort: number;
   remoteApiToken: string;
+  remoteReturnHomeSeconds: number;
   nightDimEnabled: boolean;
   nightStartHour: number;
   nightEndHour: number;
@@ -76,6 +77,7 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   remoteApiEnabled: false,
   remoteApiPort: 2323,
   remoteApiToken: 'homeframe123',
+  remoteReturnHomeSeconds: 120,
   nightDimEnabled: true,
   nightStartHour: 22,
   nightEndHour: 7,
@@ -103,6 +105,17 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.1.1',
+    versionCode: 11,
+    date: '2026-12-24',
+    summary: 'Állítható csengő kamera-visszaugrási idő (15 mp – 5 perc) közvetlenül a rejtett menüben és több tabletes csengő-támogatás',
+    changes: [
+      'Új „Csengő / távnyitás kamera időtartama” csúszka a rejtett menüben (15 másodperctől egészen 5 percig / 300 mp-ig): tabletenként külön állítható, mennyi ideig maradjon nyitva a kapukamera visszaugrás előtt.',
+      'Ha a Home Assistant URL-jében nincs külön return_after megadva, a tablet automatikusan a saját rejtett menüjében beállított időt használja — így nem kell a HA-t szerkeszteni az idő módosításához.',
+      'Két- vagy többtabletes csengő-automatizálás leírás és frissített YAML minta a beépített offline kézikönyvben.',
+    ],
+  },
   {
     versionName: '1.1.0',
     versionCode: 10,
@@ -302,7 +315,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       {
         title: 'HA → Tablet távvezérlés (csengő kamera-felugrás)',
         detail:
-          'Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd 45 mp múlva magától visszaugrik.',
+          'Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera), majd a rejtett menüben beállított idő (15 mp – 5 perc) letelte után magától visszaugrik. Több tablet is vezérelhető egyszerre, eltérő IP-címekkel és akár eltérő időzítéssel.',
       },
       {
         title: 'Napi hajnali csendes memória-frissítés',
@@ -408,24 +421,23 @@ action:
               entity_id: switch.fali_tablet_tolto
 mode: single`;
 
-export const HA_DOORBELL_YAML = `# 1) Home Assistant configuration.yaml (írd át a BMAX IP-címét és tokent!):
+export const HA_DOORBELL_YAML = `# 1) Home Assistant configuration.yaml (1 vagy 2 tablethez — írd át az IP-címeket!):
+# A visszaugrási időt (15 mp – 5 perc) közvetlenül az egyes tabletek rejtett menüjében állíthatod!
 rest_command:
-  bmax_kapu_kamera:
-    url: "http://192.168.50.XX:2323/open?path=/dashboard-bmax/kapu-kamera&return_after=45&token=homeframe123"
+  bmax_kapu_kamera_1:
+    url: "http://192.168.50.120:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123"
     method: GET
-  bmax_fooldal:
-    url: "http://192.168.50.XX:2323/home?token=homeframe123"
-    method: GET
-  bmax_ebresztes:
-    url: "http://192.168.50.XX:2323/wake?token=homeframe123"
+  bmax_kapu_kamera_2:
+    url: "http://192.168.50.121:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123"
     method: GET
 
-# 2) Automatizálás csengőre (felébreszti a BMAX-et, megnyitja a kamerát 45 mp-re):
-alias: "Csengő -> BMAX Kapu Kamera felugrás"
-trigger:
-  - platform: state
+# 2) Automatizálás csengőre (mindkét BMAX tabletet felébreszti és megnyitja a kamerát):
+alias: "Csengő -> BMAX tabletek ébresztése és kapu kamera"
+triggers:
+  - trigger: state
     entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra
     to: "on"
-action:
-  - service: rest_command.bmax_kapu_kamera
+actions:
+  - action: rest_command.bmax_kapu_kamera_1
+  - action: rest_command.bmax_kapu_kamera_2
 mode: restart`;

@@ -145,4 +145,8 @@ class Prefs(context: Context) {
         get() = sp.getString("remote_api_token", "homeframe123")
             ?: "homeframe123"
         set(value) = sp.edit().putString("remote_api_token", value.trim()).apply()
+
+    var remoteReturnHomeSeconds: Int
+        get() = sp.getInt("remote_return_home_seconds", 120).coerceIn(15, 300)
+        set(value) = sp.edit().putInt("remote_return_home_seconds", value.coerceIn(15, 300)).apply()
 }

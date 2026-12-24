@@ -394,31 +394,54 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                 onChange={(v) => update('remoteApiEnabled', v)}
               />
               {config.remoteApiEnabled && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-3 pt-1">
                   <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Helyi port (alap: 2323)
-                    </label>
+                    <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
+                      <span>Csengő / kamera nyitva tartási idő (max 5 perc)</span>
+                      <span className="font-mono tabular-nums font-medium text-slate-900">
+                        {config.remoteReturnHomeSeconds < 60
+                          ? `${config.remoteReturnHomeSeconds} mp`
+                          : config.remoteReturnHomeSeconds % 60 === 0
+                            ? `${config.remoteReturnHomeSeconds / 60} perc (${config.remoteReturnHomeSeconds} mp)`
+                            : `${Math.floor(config.remoteReturnHomeSeconds / 60)} p ${config.remoteReturnHomeSeconds % 60} mp`}
+                      </span>
+                    </div>
                     <input
-                      type="number"
-                      min={1024}
-                      max={65535}
-                      value={config.remoteApiPort}
-                      onChange={(e) => update('remoteApiPort', Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-mono tabular-nums"
+                      type="range"
+                      min={15}
+                      max={300}
+                      step={15}
+                      value={config.remoteReturnHomeSeconds}
+                      onChange={(e) => update('remoteReturnHomeSeconds', Number(e.target.value))}
+                      className="w-full accent-sky-600"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Biztonsági token
-                    </label>
-                    <input
-                      type="text"
-                      value={config.remoteApiToken}
-                      onChange={(e) => update('remoteApiToken', e.target.value)}
-                      placeholder="homeframe123"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-slate-600 mb-1">
+                        Helyi port (alap: 2323)
+                      </label>
+                      <input
+                        type="number"
+                        min={1024}
+                        max={65535}
+                        value={config.remoteApiPort}
+                        onChange={(e) => update('remoteApiPort', Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 mb-1">
+                        Biztonsági token
+                      </label>
+                      <input
+                        type="text"
+                        value={config.remoteApiToken}
+                        onChange={(e) => update('remoteApiToken', e.target.value)}
+                        placeholder="homeframe123"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                      />
+                    </div>
                   </div>
                 </div>
               )}

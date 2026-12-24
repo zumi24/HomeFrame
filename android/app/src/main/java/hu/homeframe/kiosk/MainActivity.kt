@@ -836,13 +836,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                override fun onOpenRequested(target: String, returnAfterSec: Int) {
+                override fun onOpenRequested(target: String, returnAfterSec: Int?) {
                     runOnUiThread {
                         handler.removeCallbacks(remoteReturnHomeTask)
                         wakeScreenFromRemote()
                         navigateToHaTarget(target)
-                        if (returnAfterSec > 0) {
-                            handler.postDelayed(remoteReturnHomeTask, returnAfterSec * 1000L)
+                        val effectiveSec = (returnAfterSec ?: prefs.remoteReturnHomeSeconds).coerceIn(0, 3600)
+                        if (effectiveSec > 0) {
+                            handler.postDelayed(remoteReturnHomeTask, effectiveSec * 1000L)
                         }
                     }
                 }
@@ -864,6 +865,7 @@ class MainActivity : AppCompatActivity() {
                         .put("build", BuildConfig.VERSION_CODE)
                         .put("ip", LocalCommandServer.getLocalIpAddress())
                         .put("port", desiredPort)
+                        .put("remote_return_sec", prefs.remoteReturnHomeSeconds)
                         .put("battery", batt.level)
                         .put("charging", batt.charging)
                         .put("screensaver", screensaverLayer.visibility == View.VISIBLE)

@@ -26,6 +26,17 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.1.1",
+            buildCode = 11,
+            date = "2026-12-24",
+            summary = "Állítható csengő kamera-visszaugrási idő (15 mp – 5 perc) közvetlenül a rejtett menüben és több tabletes csengő-támogatás",
+            changes = listOf(
+                "Új „Csengő / távnyitás kamera időtartama” csúszka a rejtett menüben (15 másodperctől egészen 5 percig / 300 mp-ig): tabletenként külön állítható, mennyi ideig maradjon nyitva a kapukamera visszaugrás előtt.",
+                "Ha a Home Assistant URL-jében nincs külön return_after megadva, a tablet automatikusan a saját rejtett menüjében beállított időt használja — így nem kell a HA-t szerkeszteni az idő módosításához.",
+                "Két- vagy többtabletes csengő-automatizálás leírás és frissített YAML minta a beépített offline kézikönyvben."
+            )
+        ),
+        ReleaseNote(
             version = "v1.1.0",
             buildCode = 10,
             date = "2026-12-24",
@@ -169,7 +180,7 @@ object AppManual {
                 ManualItem("Kezdőlap (Kiosk Launcher) mód", "A legbiztosabb módszer fali tabletre: bekapcsolva a HomeFrame választható alapértelmezett kezdőképernyőként, így a tablet bekapcsolás után azonnal a Home Assistant dashboardra indul, minden Android 12 háttérkorlátozás nélkül. Kikapcsolva azonnal visszaadja az eredeti tablet kezdőlapot."),
                 ManualItem("Automatikus frissítés keresése (GitHub OTA)", "Induláskor ellenőrzi a megadott GitHub repó legfrissebb Release kiadását, és ha új verzió van, értesít. A rejtett menüből bármikor egy gombnyomással letölthető és telepíthető az új APK."),
                 ManualItem("Automatikus visszaugrás a főoldalra (Auto-Return Home)", "Ha megnyitottál egy aloldalt (pl. Kapu Kamera, Locsoló vagy Receptek) és a megadott másodpercig nem érsz a kijelzőhöz, a HomeFrame villámgyorsan visszaugrik az alapértelmezett főoldalra, így a kamera stream sem marad feleslegesen nyitva."),
-                ManualItem("HA → Tablet távvezérlés (csengő kamera-felugrás)", "Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera&return_after=45), majd 45 mp múlva magától visszaugrik."),
+                ManualItem("HA → Tablet távvezérlés (csengő kamera-felugrás)", "Bekapcsolva egy apró helyi parancsfogadó szervert indít a tableten (alapértelmezetten a 2323-as porton, token védelemmel). A Home Assistant egyetlen rest_command hívással felébreszti a képernyőt és átvált a Kapu Kamera nézetre (/open?path=/dashboard-bmax/kapu-kamera), majd a rejtett menüben beállított idő (15 mp – 5 perc) letelte után magától visszaugrik. Több tablet is vezérelhető egyszerre, eltérő IP-címekkel és akár eltérő időzítéssel."),
                 ManualItem("Napi hajnali csendes memória-frissítés", "A megadott órában (pl. 03:00-kor), amikor senki nem használja a tabletet, naponta egyszer kitisztítja a WebView gyorsítótárát és újratölti a dashboardot. Így 24/7 futásnál hónapokon át gyors marad a BMAX."),
                 ManualItem("Kijelző nagyítás (WebView Zoom, 70%–130%)", "Élőben nagyítja vagy kicsinyíti a teljes Home Assistant felületet YAML-módosítás nélkül. Különböző felbontású tableteken egyetlen csúszkával beállítható az ideális méret."),
                 ManualItem("Watchdog (öngyógyítás)", "Figyeli a betöltési és hálózati hibákat, és újraindítás után a Wi-Fi felcsatlakozásakor azonnal betölti a dashboardot. Ha a Home Assistant újraindul, a megadott másodperc után csendben újratölt."),
@@ -195,5 +206,5 @@ object AppManual {
 
     val batteryAutomationYaml: String = "# Home Assistant — configuration.yaml vagy automatizálás (20%–80% akkuvédelem)\nalias: \"Fali tablet akkumulátor védelem (HomeFrame)\"\ndescription: \"20% alatt bekapcsolja, 80% felett kikapcsolja a tablet töltőjét\"\ntrigger:\n  - platform: webhook\n    webhook_id: homeframe_battery\n    allowed_methods:\n      - POST\n    local_only: true\naction:\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int <= 20 }}\"\n        sequence:\n          - service: switch.turn_on\n            target:\n              entity_id: switch.fali_tablet_tolto\n      - conditions:\n          - condition: template\n            value_template: \"{{ trigger.json.battery | int >= 80 }}\"\n        sequence:\n          - service: switch.turn_off\n            target:\n              entity_id: switch.fali_tablet_tolto\nmode: single"
 
-    val doorbellAutomationYaml: String = "# 1) Home Assistant configuration.yaml (írd át a BMAX IP-címét és tokent!):\nrest_command:\n  bmax_kapu_kamera:\n    url: \"http://192.168.50.XX:2323/open?path=/dashboard-bmax/kapu-kamera&return_after=45&token=homeframe123\"\n    method: GET\n  bmax_fooldal:\n    url: \"http://192.168.50.XX:2323/home?token=homeframe123\"\n    method: GET\n  bmax_ebresztes:\n    url: \"http://192.168.50.XX:2323/wake?token=homeframe123\"\n    method: GET\n\n# 2) Automatizálás csengőre (felébreszti a BMAX-et, megnyitja a kamerát 45 mp-re):\nalias: \"Csengő -> BMAX Kapu Kamera felugrás\"\ntrigger:\n  - platform: state\n    entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra\n    to: \"on\"\naction:\n  - service: rest_command.bmax_kapu_kamera\nmode: restart"
+    val doorbellAutomationYaml: String = "# 1) Home Assistant configuration.yaml (1 vagy 2 tablethez — írd át az IP-címeket!):\n# A visszaugrási időt (15 mp – 5 perc) közvetlenül az egyes tabletek rejtett menüjében állíthatod!\nrest_command:\n  bmax_kapu_kamera_1:\n    url: \"http://192.168.50.120:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123\"\n    method: GET\n  bmax_kapu_kamera_2:\n    url: \"http://192.168.50.121:2323/open?path=/dashboard-bmax/kapu-kamera&token=homeframe123\"\n    method: GET\n\n# 2) Automatizálás csengőre (mindkét BMAX tabletet felébreszti és megnyitja a kamerát):\nalias: \"Csengő -> BMAX tabletek ébresztése és kapu kamera\"\ntriggers:\n  - trigger: state\n    entity_id: binary_sensor.csengo # cseréld a saját csengő szenzorodra\n    to: \"on\"\nactions:\n  - action: rest_command.bmax_kapu_kamera_1\n  - action: rest_command.bmax_kapu_kamera_2\nmode: restart"
 }
