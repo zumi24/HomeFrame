@@ -722,9 +722,15 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                           />
                           <TabletToggleRow
                             title="Automatikus indulás bootkor"
-                            subtitle="Áramszünet után magától elindul"
+                            subtitle="Áramszünet után 3 mp késleltetéssel elindul"
                             checked={config.autoStartOnBoot}
                             onChange={(v) => updateField('autoStartOnBoot', v)}
+                          />
+                          <TabletToggleRow
+                            title="Kezdőlap (Kiosk Launcher) mód"
+                            subtitle="Legbiztosabb Android 12 boot: alapértelmezett kezdőképernyő"
+                            checked={config.kioskLauncherMode}
+                            onChange={(v) => updateField('kioskLauncherMode', v)}
                           />
                           <TabletToggleRow
                             title="HA felső fejléc elrejtése"

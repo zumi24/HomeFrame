@@ -1,11 +1,17 @@
 package hu.homeframe.kiosk
 
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
@@ -14,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
 import androidx.webkit.WebViewCompat
 
@@ -105,7 +112,121 @@ object SettingsDialog {
         addSectionTitle(context, root, "Kiosk és megbízhatóság", ::dp)
         val swImmersive = addSwitchRow(context, root, "Teljes képernyős (Immersive) mód", "Állapotsáv és navigációs gombok elrejtése", prefs.immersiveMode, ::dp)
         val swKeepOn = addSwitchRow(context, root, "Kijelző folyamatos ébrentartása", "A tablet nem zár le tétlenség esetén", prefs.keepScreenOn, ::dp)
-        val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után magától elindul", prefs.autoStartOnBoot, ::dp)
+        val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után 3 mp késleltetéssel elindul", prefs.autoStartOnBoot, ::dp)
+        val swLauncher = addSwitchRow(context, root, "Kezdőlap (Kiosk Launcher) mód", "Legbiztosabb Android 12 boot: alapértelmezett kezdőképernyő", prefs.kioskLauncherMode, ::dp)
+
+        // Android 10–15 boot-engedély állapot és 1-kattintásos gombok
+        val canOverlay = Settings.canDrawOverlays(context)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val ignoringBattery = pm.isIgnoringBatteryOptimizations(context.packageName)
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val defaultHomePkg = context.packageManager
+            .resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        val isDefaultHome = defaultHomePkg == context.packageName
+
+        val bootCardBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor(if (canOverlay || isDefaultHome) "#14532D" else "#78350F"))
+        }
+        val bootCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bootCardBg
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        bootCard.addView(TextView(context).apply {
+            text = "Android 12+ automatikus indulás ellenőrzés"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        bootCard.addView(TextView(context).apply {
+            text = "Más appok felett: ${if (canOverlay) "✓ Engedélyezve" else "✗ Hiányzik (boot-hoz szükséges)"}  ·  Akku: ${if (ignoringBattery) "✓ Korlátlan" else "✗ Optimalizált"}  ·  Kezdőlap: ${if (isDefaultHome) "✓ HomeFrame" else "Eredeti"}"
+            setTextColor(if (canOverlay || isDefaultHome) Color.parseColor("#6EE7B7") else Color.parseColor("#FBBF24"))
+            textSize = 11.5f
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        val bootBtnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val overlayBtn = Button(context).apply {
+            text = if (canOverlay) "Más appok ✓" else "Más appok engedély"
+            textSize = 11.5f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Nyisd meg: Beállítások → Alkalmazások → Megjelenítés más appok felett", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        val batteryOptBtn = Button(context).apply {
+            text = if (ignoringBattery) "Akku ✓" else "Akku: Korlátlan"
+            textSize = 11.5f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Beállítások → Alkalmazások → HomeFrame → Akkumulátor → Korlátlan", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        val homePickerBtn = Button(context).apply {
+            text = if (isDefaultHome) "Kezdőlap ✓" else "Kezdőlap választás"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                prefs.kioskLauncherMode = true
+                swLauncher.isChecked = true
+                try {
+                    val component = ComponentName(context, "${context.packageName}.KioskHomeLauncher")
+                    context.packageManager.setComponentEnabledSetting(
+                        component,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                    context.startActivity(
+                        Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Beállítások → Alapértelmezett alkalmazások → Kezdőlap → HomeFrame", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        bootBtnRow.addView(overlayBtn)
+        bootBtnRow.addView(batteryOptBtn)
+        bootBtnRow.addView(homePickerBtn)
+        bootCard.addView(bootBtnRow)
+        root.addView(bootCard)
+
         val swHideHeader = addSwitchRow(context, root, "HA felső fejléc elrejtése", "Eltünteti a HA felső sávját (mély Shadow DOM)", prefs.hideHaHeader, ::dp)
         val swHideSidebar = addSwitchRow(context, root, "HA bal oldalsáv elrejtése", "Eltünteti a HA oldalsó menüjét és menügombját", prefs.hideHaSidebar, ::dp)
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
@@ -168,7 +289,7 @@ object SettingsDialog {
             setTypeface(typeface, Typeface.BOLD)
         })
         versionCard.addView(TextView(context).apply {
-            text = "Kiadás dátuma: 2026-12-23"
+            text = "Kiadás dátuma: 2026-12-24"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 12.5f
             setPadding(0, dp(4), 0, 0)
@@ -251,6 +372,7 @@ object SettingsDialog {
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
             prefs.autoStartOnBoot = swBoot.isChecked
+            prefs.kioskLauncherMode = swLauncher.isChecked
             prefs.hideHaHeader = swHideHeader.isChecked
             prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked

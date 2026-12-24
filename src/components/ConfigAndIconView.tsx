@@ -135,9 +135,15 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
               />
               <ConfigToggle
                 label="Automatikus indulás bootkor"
-                description="Áramszünet után elindítja a HomeFrame-et"
+                description="Áramszünet után 3 mp kímélő késleltetéssel indul"
                 checked={config.autoStartOnBoot}
                 onChange={(v) => update('autoStartOnBoot', v)}
+              />
+              <ConfigToggle
+                label="Kezdőlap (Kiosk Launcher) mód"
+                description="Android 12+ biztos indítás alapértelmezett kezdőképernyőként"
+                checked={config.kioskLauncherMode}
+                onChange={(v) => update('kioskLauncherMode', v)}
               />
               <ConfigToggle
                 label="HA felső fejléc elrejtése"

@@ -2,6 +2,16 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.6 (build 7) — 2026-12-24
+
+Android 12–15 biztos automatikus indulás bootkor, Kezdőlap (Launcher) mód és gyorsabb újracsatlakozás
+
+- SYSTEM_ALERT_WINDOW („Megjelenítés más alkalmazások felett”) és akku-kivétel támogatás: megoldja az Android 10–15 háttérindítási blokkolását újraindítás után.
+- Új, élőben ki-be kapcsolható „Kezdőlap (Kiosk Launcher) mód”: 1 érintéssel alapértelmezett kezdőképernyővé tehető a HomeFrame, így a tablet boot után azonnal a dashboardra indul.
+- Kímélő 3 másodperces boot-késleltetés a BootReceiverben és azonnali Wi-Fi figyelő (NetworkCallback), hogy ne terhelje a BMAX indulását és Wi-Fi csatlakozás után rögtön töltsön.
+- Élő Android 12 boot-engedély állapotjelző és 1-kattintásos beállításgombok a rejtett menüben.
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.6-ra.
+
 ## v1.0.5 (build 6) — 2026-12-23
 
 1-kattintásos GitHub Actions aláíró kulcs generátor a törlés nélküli, adatmegőrző APK frissítésekhez

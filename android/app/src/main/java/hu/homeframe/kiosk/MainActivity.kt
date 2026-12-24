@@ -3,9 +3,15 @@ package hu.homeframe.kiosk
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,12 +56,28 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var motionDetector: MotionDetector? = null
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallbackRegistered = false
 
     private var cornerTapCount = 0
     private var lastCornerTapMs = 0L
     private var lastLoadedUrl = ""
     private var lastInteractionMs = System.currentTimeMillis()
     private var watchdogPending = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                // Boot vagy Wi-Fi szakadás után amint megjön a hálózat, azonnal újratölt
+                if (watchdogPending) {
+                    handler.removeCallbacks(watchdogReloadTask)
+                    watchdogPending = false
+                    watchdogBanner.visibility = View.GONE
+                    webView.loadUrl(prefs.haUrl)
+                }
+            }
+        }
+    }
 
     private val minuteTicker = object : Runnable {
         override fun run() {
@@ -85,6 +107,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
         buildLayout()
         configureWebView()
@@ -107,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         webView.resumeTimers()
         applyImmersiveMode()
         applyBrightnessSchedule()
+        registerWifiWatcher()
         handler.removeCallbacks(minuteTicker)
         handler.post(minuteTicker)
         handler.removeCallbacks(batteryTicker)
@@ -116,6 +140,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        unregisterWifiWatcher()
         handler.removeCallbacks(minuteTicker)
         handler.removeCallbacks(batteryTicker)
         handler.removeCallbacks(watchdogReloadTask)
@@ -124,7 +149,30 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterWifiWatcher()
         motionDetector?.release()
+        webView.destroy()
+    }
+
+    private fun registerWifiWatcher() {
+        if (networkCallbackRegistered) return
+        try {
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivityManager?.registerNetworkCallback(req, networkCallback)
+            networkCallbackRegistered = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterWifiWatcher() {
+        if (!networkCallbackRegistered) return
+        try {
+            connectivityManager?.unregisterNetworkCallback(networkCallback)
+        } catch (_: Exception) {
+        }
+        networkCallbackRegistered = false
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -462,6 +510,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+        syncKioskLauncherAlias()
         applyBrightnessSchedule()
         syncMotionDetector()
 
@@ -470,6 +519,25 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl(prefs.haUrl)
         } else {
             applyHaChromeSettings()
+        }
+    }
+
+    private fun syncKioskLauncherAlias() {
+        try {
+            val component = ComponentName(this, "$packageName.KioskHomeLauncher")
+            val targetState = if (prefs.kioskLauncherMode) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            if (packageManager.getComponentEnabledSetting(component) != targetState) {
+                packageManager.setComponentEnabledSetting(
+                    component,
+                    targetState,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        } catch (_: Exception) {
         }
     }
 

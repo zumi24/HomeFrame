@@ -23,6 +23,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_start_on_boot", true)
         set(value) = sp.edit().putBoolean("auto_start_on_boot", value).apply()
 
+    var kioskLauncherMode: Boolean
+        get() = sp.getBoolean("kiosk_launcher_mode", false)
+        set(value) = sp.edit().putBoolean("kiosk_launcher_mode", value).apply()
+
     var watchdogEnabled: Boolean
         get() = sp.getBoolean("watchdog_enabled", true)
         set(value) = sp.edit().putBoolean("watchdog_enabled", value).apply()

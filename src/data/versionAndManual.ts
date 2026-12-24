@@ -13,9 +13,9 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.5',
-  versionCode: 6,
-  releaseDate: '2026-12-23',
+  versionName: '1.0.6',
+  versionCode: 7,
+  releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
   minAndroidLabel: 'Android 8.0+',
@@ -27,6 +27,7 @@ export interface HomeFrameConfig {
   immersiveMode: boolean;
   keepScreenOn: boolean;
   autoStartOnBoot: boolean;
+  kioskLauncherMode: boolean;
   watchdogEnabled: boolean;
   watchdogTimeoutSec: number;
   hideHaHeader: boolean;
@@ -52,6 +53,7 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   immersiveMode: true,
   keepScreenOn: true,
   autoStartOnBoot: true,
+  kioskLauncherMode: false,
   watchdogEnabled: true,
   watchdogTimeoutSec: 15,
   hideHaHeader: false,
@@ -81,6 +83,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.6',
+    versionCode: 7,
+    date: '2026-12-24',
+    summary: 'Android 12–15 biztos automatikus indulás bootkor, Kezdőlap (Launcher) mód és gyorsabb újracsatlakozás',
+    changes: [
+      'SYSTEM_ALERT_WINDOW („Megjelenítés más alkalmazások felett”) és akku-kivétel támogatás: megoldja az Android 10–15 háttérindítási blokkolását újraindítás után.',
+      'Új, élőben ki-be kapcsolható „Kezdőlap (Kiosk Launcher) mód”: 1 érintéssel alapértelmezett kezdőképernyővé tehető a HomeFrame, így a tablet boot után azonnal a dashboardra indul.',
+      'Kímélő 3 másodperces boot-késleltetés a BootReceiverben és azonnali Wi-Fi figyelő (NetworkCallback), hogy ne terhelje a BMAX indulását és Wi-Fi csatlakozás után rögtön töltsön.',
+      'Élő Android 12 boot-engedély állapotjelző és 1-kattintásos beállításgombok a rejtett menüben.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.6-ra.',
+    ],
+  },
   {
     versionName: '1.0.5',
     versionCode: 6,
@@ -211,12 +226,17 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       {
         title: 'Automatikus indulás bootkor',
         detail:
-          'Áramszünet vagy tablet-újraindítás után a rendszer betöltésekor magától elindítja a HomeFrame alkalmazást.',
+          'Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”.',
+      },
+      {
+        title: 'Kezdőlap (Kiosk Launcher) mód',
+        detail:
+          'A legbiztosabb módszer fali tabletre: bekapcsolva a HomeFrame választható alapértelmezett kezdőképernyőként, így a tablet bekapcsolás után azonnal a Home Assistant dashboardra indul, minden Android 12 háttérkorlátozás nélkül. Kikapcsolva azonnal visszaadja az eredeti tablet kezdőlapot.',
       },
       {
         title: 'Watchdog (öngyógyítás)',
         detail:
-          'Figyeli a betöltési és hálózati hibákat. Ha a Home Assistant újraindul vagy megszakad a Wi-Fi, a megadott másodperc után csendben újratölti az oldalt.',
+          'Figyeli a betöltési és hálózati hibákat, és újraindítás után a Wi-Fi felcsatlakozásakor azonnal betölti a dashboardot. Ha a Home Assistant újraindul, a megadott másodperc után csendben újratölt.',
       },
       {
         title: 'HA felső fejléc elrejtése',
@@ -262,14 +282,14 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót.',
       },
       {
-        title: 'Automatikus indulás engedélyezése Android 12-n',
+        title: 'Automatikus indulás Android 12-n (BMAX I9 Plus)',
         detail:
-          'Ha újraindítás után nem ugrik fel magától, az Android Beállítások → Alkalmazások → HomeFrame → Akkumulátor menüben állítsd „Korlátlan” (Unrestricted) módra.',
+          'Android 10-től a rendszer biztonsági okból blokkolja a háttérből indított ablakokat bootkor. A v1.0.6 rejtett menüjében koppints az „Engedély: Más appok felett” és az „Akku: Korlátlan” gombokra, VAGY állítsd be a „Kezdőlap (Kiosk) választása” gombbal alapértelmezett kezdőlapnak a HomeFrame-et — ez 100%-osan és gyorsan indul minden újraindításnál.',
       },
       {
         title: 'Valósidejű kamerakép késés elkerülése',
         detail:
-          'A HomeFrame v1.0.4 hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
+          'A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
       },
     ],
   },

@@ -233,6 +233,8 @@ dependencies {
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- Kamera nem kötelező, így kamera nélküli Android eszközökre is telepíthető -->
@@ -261,13 +263,28 @@ dependencies {
             </intent-filter>
         </activity>
 
+        <!-- Opcionális Kezdőlap (Kiosk Launcher) mód: élőben ki-be kapcsolható a rejtett menüben -->
+        <activity-alias
+            android:name=".KioskHomeLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
     </application>
@@ -412,6 +429,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_start_on_boot", ${config.autoStartOnBoot})
         set(value) = sp.edit().putBoolean("auto_start_on_boot", value).apply()
 
+    var kioskLauncherMode: Boolean
+        get() = sp.getBoolean("kiosk_launcher_mode", ${config.kioskLauncherMode})
+        set(value) = sp.edit().putBoolean("kiosk_launcher_mode", value).apply()
+
     var watchdogEnabled: Boolean
         get() = sp.getBoolean("watchdog_enabled", ${config.watchdogEnabled})
         set(value) = sp.edit().putBoolean("watchdog_enabled", value).apply()
@@ -494,18 +515,45 @@ class Prefs(context: Context) {
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action == Intent.ACTION_BOOT_COMPLETED || action == "android.intent.action.QUICKBOOT_POWERON") {
-            val prefs = Prefs(context)
-            if (prefs.autoStartOnBoot) {
-                val launchIntent = Intent(context, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-                context.startActivity(launchIntent)
+        if (
+            action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            action == "android.intent.action.QUICKBOOT_POWERON" ||
+            action == "com.htc.intent.action.QUICKBOOT_POWERON"
+        ) {
+            val prefs = try {
+                Prefs(context)
+            } catch (_: Exception) {
+                // Direct Boot során a tároló még zárolt lehet
+                return
             }
+            if (!prefs.autoStartOnBoot) return
+
+            val appContext = context.applicationContext
+            val pendingResult = goAsync()
+            // 3 mp kímélő késleltetés, hogy a BMAX rendszer és a Wi-Fi nyugodtan betöltsön
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    val launchIntent = Intent(appContext, MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
+                    appContext.startActivity(launchIntent)
+                } catch (_: Exception) {
+                    // Android 10+ háttérindítási korlátozás (megoldás: Más appok felett engedély vagy Kezdőlap mód)
+                } finally {
+                    pendingResult.finish()
+                }
+            }, 3000L)
         }
     }
 }
@@ -863,11 +911,17 @@ object ManualDialog {
   files[`app/src/main/java/${pkgPath}/SettingsDialog.kt`] = `package ${pkg}
 
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
@@ -876,6 +930,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
 import androidx.webkit.WebViewCompat
 
@@ -967,7 +1022,121 @@ object SettingsDialog {
         addSectionTitle(context, root, "Kiosk és megbízhatóság", ::dp)
         val swImmersive = addSwitchRow(context, root, "Teljes képernyős (Immersive) mód", "Állapotsáv és navigációs gombok elrejtése", prefs.immersiveMode, ::dp)
         val swKeepOn = addSwitchRow(context, root, "Kijelző folyamatos ébrentartása", "A tablet nem zár le tétlenség esetén", prefs.keepScreenOn, ::dp)
-        val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után magától elindul", prefs.autoStartOnBoot, ::dp)
+        val swBoot = addSwitchRow(context, root, "Automatikus indulás bootkor", "Áramszünet után 3 mp késleltetéssel elindul", prefs.autoStartOnBoot, ::dp)
+        val swLauncher = addSwitchRow(context, root, "Kezdőlap (Kiosk Launcher) mód", "Legbiztosabb Android 12 boot: alapértelmezett kezdőképernyő", prefs.kioskLauncherMode, ::dp)
+
+        // Android 10–15 boot-engedély állapot és 1-kattintásos gombok
+        val canOverlay = Settings.canDrawOverlays(context)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val ignoringBattery = pm.isIgnoringBatteryOptimizations(context.packageName)
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val defaultHomePkg = context.packageManager
+            .resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        val isDefaultHome = defaultHomePkg == context.packageName
+
+        val bootCardBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#111827"))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor(if (canOverlay || isDefaultHome) "#14532D" else "#78350F"))
+        }
+        val bootCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bootCardBg
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        bootCard.addView(TextView(context).apply {
+            text = "Android 12+ automatikus indulás ellenőrzés"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        bootCard.addView(TextView(context).apply {
+            text = "Más appok felett: ${'$'}{if (canOverlay) "✓ Engedélyezve" else "✗ Hiányzik (boot-hoz szükséges)"}  ·  Akku: ${'$'}{if (ignoringBattery) "✓ Korlátlan" else "✗ Optimalizált"}  ·  Kezdőlap: ${'$'}{if (isDefaultHome) "✓ HomeFrame" else "Eredeti"}"
+            setTextColor(if (canOverlay || isDefaultHome) Color.parseColor("#6EE7B7") else Color.parseColor("#FBBF24"))
+            textSize = 11.5f
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        val bootBtnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val overlayBtn = Button(context).apply {
+            text = if (canOverlay) "Más appok ✓" else "Más appok engedély"
+            textSize = 11.5f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${'$'}{context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Nyisd meg: Beállítások → Alkalmazások → Megjelenítés más appok felett", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        val batteryOptBtn = Button(context).apply {
+            text = if (ignoringBattery) "Akku ✓" else "Akku: Korlátlan"
+            textSize = 11.5f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${'$'}{context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Beállítások → Alkalmazások → HomeFrame → Akkumulátor → Korlátlan", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        val homePickerBtn = Button(context).apply {
+            text = if (isDefaultHome) "Kezdőlap ✓" else "Kezdőlap választás"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                prefs.kioskLauncherMode = true
+                swLauncher.isChecked = true
+                try {
+                    val component = ComponentName(context, "${'$'}{context.packageName}.KioskHomeLauncher")
+                    context.packageManager.setComponentEnabledSetting(
+                        component,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                    context.startActivity(
+                        Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Beállítások → Alapértelmezett alkalmazások → Kezdőlap → HomeFrame", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        bootBtnRow.addView(overlayBtn)
+        bootBtnRow.addView(batteryOptBtn)
+        bootBtnRow.addView(homePickerBtn)
+        bootCard.addView(bootBtnRow)
+        root.addView(bootCard)
+
         val swHideHeader = addSwitchRow(context, root, "HA felső fejléc elrejtése", "Eltünteti a HA felső sávját (mély Shadow DOM)", prefs.hideHaHeader, ::dp)
         val swHideSidebar = addSwitchRow(context, root, "HA bal oldalsáv elrejtése", "Eltünteti a HA oldalsó menüjét és menügombját", prefs.hideHaSidebar, ::dp)
         val swWatchdog = addSwitchRow(context, root, "Watchdog (öngyógyítás)", "Hálózati vagy HA hiba esetén újratöltés", prefs.watchdogEnabled, ::dp)
@@ -1113,6 +1282,7 @@ object SettingsDialog {
             prefs.immersiveMode = swImmersive.isChecked
             prefs.keepScreenOn = swKeepOn.isChecked
             prefs.autoStartOnBoot = swBoot.isChecked
+            prefs.kioskLauncherMode = swLauncher.isChecked
             prefs.hideHaHeader = swHideHeader.isChecked
             prefs.hideHaSidebar = swHideSidebar.isChecked
             prefs.watchdogEnabled = swWatchdog.isChecked
@@ -1276,9 +1446,15 @@ object SettingsDialog {
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -1323,12 +1499,28 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var motionDetector: MotionDetector? = null
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallbackRegistered = false
 
     private var cornerTapCount = 0
     private var lastCornerTapMs = 0L
     private var lastLoadedUrl = ""
     private var lastInteractionMs = System.currentTimeMillis()
     private var watchdogPending = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                // Boot vagy Wi-Fi szakadás után amint megjön a hálózat, azonnal újratölt
+                if (watchdogPending) {
+                    handler.removeCallbacks(watchdogReloadTask)
+                    watchdogPending = false
+                    watchdogBanner.visibility = View.GONE
+                    webView.loadUrl(prefs.haUrl)
+                }
+            }
+        }
+    }
 
     private val minuteTicker = object : Runnable {
         override fun run() {
@@ -1358,6 +1550,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
         buildLayout()
         configureWebView()
@@ -1380,6 +1573,7 @@ class MainActivity : AppCompatActivity() {
         webView.resumeTimers()
         applyImmersiveMode()
         applyBrightnessSchedule()
+        registerWifiWatcher()
         handler.removeCallbacks(minuteTicker)
         handler.post(minuteTicker)
         handler.removeCallbacks(batteryTicker)
@@ -1389,6 +1583,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        unregisterWifiWatcher()
         handler.removeCallbacks(minuteTicker)
         handler.removeCallbacks(batteryTicker)
         handler.removeCallbacks(watchdogReloadTask)
@@ -1397,7 +1592,30 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterWifiWatcher()
         motionDetector?.release()
+        webView.destroy()
+    }
+
+    private fun registerWifiWatcher() {
+        if (networkCallbackRegistered) return
+        try {
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivityManager?.registerNetworkCallback(req, networkCallback)
+            networkCallbackRegistered = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unregisterWifiWatcher() {
+        if (!networkCallbackRegistered) return
+        try {
+            connectivityManager?.unregisterNetworkCallback(networkCallback)
+        } catch (_: Exception) {
+        }
+        networkCallbackRegistered = false
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1735,6 +1953,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+        syncKioskLauncherAlias()
         applyBrightnessSchedule()
         syncMotionDetector()
 
@@ -1743,6 +1962,25 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl(prefs.haUrl)
         } else {
             applyHaChromeSettings()
+        }
+    }
+
+    private fun syncKioskLauncherAlias() {
+        try {
+            val component = ComponentName(this, "${'$'}packageName.KioskHomeLauncher")
+            val targetState = if (prefs.kioskLauncherMode) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            if (packageManager.getComponentEnabledSetting(component) != targetState) {
+                packageManager.setComponentEnabledSetting(
+                    component,
+                    targetState,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -1979,6 +2217,7 @@ Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (And
 
 ## Fő funkciók (v${APP_META.versionName})
 - Valódi teljes képernyős (Immersive) mód helyi \`http://\` Home Assistant szerverhez is
+- Android 12–15 biztos automatikus indulás bootkor (Más appok felett engedély + opcionális Kezdőlap/Launcher mód + azonnali Wi-Fi figyelő)
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)
 - Külön kapcsolható HA felső fejléc és bal oldalsáv elrejtés
 - Hardveres videó-gyorsítás és Chrome-kompatibilis WebRTC kamerakép
