@@ -1,8 +1,8 @@
-# HomeFrame v1.0.6
+# HomeFrame v1.0.7
 
 Dedikált Android fali tablet kiosk alkalmazás Home Assistant dashboardhoz (Android 8.0–15, BMAX I9 Plus és minden más Android tablet).
 
-## Fő funkciók (v1.0.6)
+## Fő funkciók (v1.0.7)
 - Valódi teljes képernyős (Immersive) mód helyi `http://` Home Assistant szerverhez is
 - Android 12–15 biztos automatikus indulás bootkor (Más appok felett engedély + opcionális Kezdőlap/Launcher mód + azonnali Wi-Fi figyelő)
 - Rejtett admin menü a bal felső sarok 5× gyors megérintésével (opcionális PIN védelemmel és kiemelt verziójelzővel)

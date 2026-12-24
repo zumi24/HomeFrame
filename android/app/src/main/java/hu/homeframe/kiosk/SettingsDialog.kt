@@ -265,7 +265,40 @@ object SettingsDialog {
         val swPin = addSwitchRow(context, root, "PIN-kód védelem a menühöz", "4 számjegyű kód megnyitáskor", prefs.pinEnabled, ::dp)
         val pinInput = addTextField(context, root, "PIN-kód", prefs.pinCode, InputType.TYPE_CLASS_NUMBER, ::dp)
 
-        // 5. Verzió és eszköz információ
+        // 5. GitHub OTA Frissítés (1-kattintásos telepítés)
+        addSectionTitle(context, root, "Frissítés (GitHub OTA)", ::dp)
+        val repoInput = addTextField(
+            context,
+            root,
+            "GitHub repó (pl. felhasznalo/homeframe)",
+            prefs.githubRepo,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            ::dp
+        )
+        val swAutoUpdate = addSwitchRow(
+            context,
+            root,
+            "Automatikus frissítés keresése induláskor",
+            "Értesít, ha újabb HomeFrame verzió jelent meg a GitHubon",
+            prefs.autoUpdateCheckEnabled,
+            ::dp
+        )
+        val checkUpdateBtn = Button(context).apply {
+            text = "Frissítés keresése most (GitHub)"
+            setTextColor(Color.parseColor("#0B1220"))
+            setBackgroundColor(Color.parseColor("#38BDF8"))
+            setOnClickListener {
+                val repoVal = repoInput.text.toString().trim()
+                prefs.githubRepo = repoVal
+                AppUpdater.checkAndPrompt(context, repoVal)
+            }
+        }
+        root.addView(checkUpdateBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(4); bottomMargin = dp(10) })
+
+        // 6. Verzió és eszköz információ
         addSectionTitle(context, root, "Verzió és eszköz", ::dp)
         val versionCardBg = GradientDrawable().apply {
             setColor(Color.parseColor("#111827"))
@@ -292,6 +325,13 @@ object SettingsDialog {
             text = "Kiadás dátuma: 2026-12-24"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 12.5f
+            setPadding(0, dp(4), 0, 0)
+        })
+        val (hasFixedKey, signingLabel) = getSigningStatus(context)
+        versionCard.addView(TextView(context).apply {
+            text = "Aláírás: $signingLabel"
+            setTextColor(if (hasFixedKey) Color.parseColor("#6EE7B7") else Color.parseColor("#FBBF24"))
+            textSize = 12f
             setPadding(0, dp(4), 0, 0)
         })
         versionCard.addView(TextView(context).apply {
@@ -391,6 +431,8 @@ object SettingsDialog {
             prefs.batteryIntervalMin = intervalInput.text.toString().toIntOrNull() ?: prefs.batteryIntervalMin
             prefs.pinEnabled = swPin.isChecked
             prefs.pinCode = pinInput.text.toString().trim().ifEmpty { "1234" }
+            prefs.githubRepo = repoInput.text.toString().trim()
+            prefs.autoUpdateCheckEnabled = swAutoUpdate.isChecked
 
             dialog.dismiss()
             callbacks.onSettingsSaved()
@@ -527,5 +569,40 @@ object SettingsDialog {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(8) })
         return seek
+    }
+
+    private fun getSigningStatus(context: Context): Pair<Boolean, String> {
+        return try {
+            val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = context.packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                info.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.GET_SIGNATURES
+                )
+                @Suppress("DEPRECATION")
+                info.signatures?.firstOrNull()?.toByteArray()
+            }
+            if (certBytes == null) return Pair(false, "Ismeretlen aláírás")
+            val cf = java.security.cert.CertificateFactory.getInstance("X.509")
+            val cert = cf.generateCertificate(java.io.ByteArrayInputStream(certBytes))
+                as java.security.cert.X509Certificate
+            val subject = cert.subjectX500Principal.name
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(certBytes)
+            val shortHash = digest.take(4).joinToString("") { "%02X".format(it) }
+            val isDebug = subject.contains("Android Debug", ignoreCase = true)
+            if (isDebug) {
+                Pair(false, "Ideiglenes debug kulcs ($shortHash) — állítsd be a 4 GitHub Secretet!")
+            } else {
+                Pair(true, "✓ Saját fix kulcs ($shortHash) — törlés nélküli frissítés aktív")
+            }
+        } catch (_: Exception) {
+            Pair(false, "Aláírás nem olvasható")
+        }
     }
 }

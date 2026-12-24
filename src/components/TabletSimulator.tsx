@@ -782,6 +782,39 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                           />
                         </div>
 
+                        {/* GitHub OTA Frissítés szekció */}
+                        <div className="space-y-2.5 pt-1">
+                          <div className="text-xs font-medium text-sky-400">
+                            Frissítés (GitHub OTA)
+                          </div>
+                          <input
+                            type="text"
+                            value={config.githubRepo}
+                            onChange={(e) => updateField('githubRepo', e.target.value)}
+                            placeholder="GitHub repó (pl. felhasznalo/homeframe)"
+                            className="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-sky-400"
+                          />
+                          <TabletToggleRow
+                            title="Automatikus frissítés keresése induláskor"
+                            subtitle="Értesít, ha újabb GitHub Release kiadás jelent meg"
+                            checked={config.autoUpdateCheckEnabled}
+                            onChange={(v) => updateField('autoUpdateCheckEnabled', v)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              showToast(
+                                config.githubRepo.trim()
+                                  ? `GitHub (${config.githubRepo.trim()}): Naprakész (v${APP_META.versionName})`
+                                  : 'Add meg a GitHub repó nevét (pl. felhasznalo/homeframe)'
+                              )
+                            }
+                            className="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Frissítés keresése most (GitHub)
+                          </button>
+                        </div>
+
                         {/* Verzió és eszköz információ */}
                         <div className="space-y-2 pt-1">
                           <div className="text-xs font-medium text-sky-400">
@@ -793,6 +826,9 @@ export const TabletSimulator: React.FC<TabletSimulatorProps> = ({
                             </div>
                             <div className="text-xs text-slate-300 tabular-nums">
                               Kiadás dátuma: {APP_META.releaseDate}
+                            </div>
+                            <div className="text-xs text-emerald-400">
+                              Aláírás: ✓ Saját fix kulcs — törlés nélküli frissítés aktív
                             </div>
                             <div className="text-xs text-slate-400">
                               Eszköz: BMAX I9 Plus · Android 12 · Akku: 76%

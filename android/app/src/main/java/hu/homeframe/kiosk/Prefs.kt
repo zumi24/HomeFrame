@@ -99,4 +99,13 @@ class Prefs(context: Context) {
     var pinCode: String
         get() = sp.getString("pin_code", "1234") ?: "1234"
         set(value) = sp.edit().putString("pin_code", value.trim().ifEmpty { "1234" }).apply()
+
+    var githubRepo: String
+        get() = sp.getString("github_repo", "")
+            ?: ""
+        set(value) = sp.edit().putString("github_repo", value.trim()).apply()
+
+    var autoUpdateCheckEnabled: Boolean
+        get() = sp.getBoolean("auto_update_check_enabled", true)
+        set(value) = sp.edit().putBoolean("auto_update_check_enabled", value).apply()
 }

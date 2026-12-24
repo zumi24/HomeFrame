@@ -369,6 +369,27 @@ export const ConfigAndIconView: React.FC<ConfigAndIconViewProps> = ({
                   />
                 </div>
               )}
+
+              <div className="pt-3 space-y-2.5">
+                <ConfigToggle
+                  label="Automatikus frissítés keresése (GitHub OTA)"
+                  description="1-kattintásos frissítés közvetlenül a GitHub Release kiadásból"
+                  checked={config.autoUpdateCheckEnabled}
+                  onChange={(v) => update('autoUpdateCheckEnabled', v)}
+                />
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">
+                    GitHub repó (pl. felhasznalo/homeframe)
+                  </label>
+                  <input
+                    type="text"
+                    value={config.githubRepo}
+                    onChange={(e) => update('githubRepo', e.target.value)}
+                    placeholder="felhasznalo/homeframe"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </section>

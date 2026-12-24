@@ -3,6 +3,7 @@ package hu.homeframe.kiosk
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -109,9 +111,37 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
+        // Boot utáni gyári csúsztatós zárképernyő átugrása, hogy rögtön a dashboard jelenjen meg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+        )
+        (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)
+            ?.requestDismissKeyguard(this, null)
+
         buildLayout()
         configureWebView()
         applyAllSettings(reloadIfUrlChanged = true)
+
+        if (prefs.autoUpdateCheckEnabled && prefs.githubRepo.isNotBlank()) {
+            handler.postDelayed({
+                AppUpdater.checkLatestRelease(prefs.githubRepo) { res ->
+                    if (res is AppUpdater.CheckResult.UpdateAvailable) {
+                        Toast.makeText(
+                            this,
+                            "HomeFrame v${res.release.versionName} elérhető — frissítés a rejtett menüben!",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }, 12_000L)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

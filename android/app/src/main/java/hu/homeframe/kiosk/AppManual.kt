@@ -26,6 +26,19 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.7",
+            buildCode = 8,
+            date = "2026-12-24",
+            summary = "Beépített 1-kattintásos GitHub frissítés (OTA), zárképernyő átugrása bootkor és aláíró kulcs ellenőrző",
+            changes = listOf(
+                "Beépített GitHub frissítéskereső és 1-gombos letöltő/telepítő (AppUpdater + FileProvider) közvetlenül a rejtett menüben — nincs többé szükség Google Drive-ra vagy kézi fájlmozgatásra.",
+                "Automatikus GitHub Release közzététel a Build HomeFrame APK munkafolyamatban, így minden új build azonnal elérhető a tablet frissítéskeresőjéből.",
+                "Zárképernyő átugrása induláskor (showWhenLocked, turnScreenOn és requestDismissKeyguard), hogy boot után ne a gyári zárolt képernyő, hanem rögtön a HomeFrame dashboard jelenjen meg.",
+                "Aláíró kulcs diagnosztika a „Verzió és eszköz” kártyán: pontosan kiírja, hogy saját fix kulccsal (törlés nélküli frissítés) vagy ideiglenes debug kulccsal készült-e az APK.",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.7-re."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.6",
             buildCode = 7,
             date = "2026-12-24",
@@ -119,7 +132,7 @@ object AppManual {
             intro = "A HomeFrame úgy működik a falon, hogy a mindennapi használat során ne lehessen véletlenül kilépni belőle.",
             items = listOf(
                 ManualItem("Rejtett menü megnyitása", "Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet."),
-                ManualItem("Beállítások megőrzése frissítéskor", "Ha beállítottad a 4 GitHub Secret kulcsot a „HomeFrame Aláíró Kulcs Generálása” munkafolyamattal, minden újabb verzió (pl. v1.0.6, v1.1.0) törlés nélkül, sima „Frissítés” gombbal települ, és megmarad az URL, a BMAX belépés és minden kapcsolód."),
+                ManualItem("Beállítások megőrzése és 1-gombos GitHub frissítés", "Add meg egyszer a rejtett menüben a GitHub repódat (pl. felhasznalo/homeframe), és onnantól a „Frissítés keresése most” gombbal a tablet közvetlenül letölti és telepíti az új kiadást — Google Drive nélkül! Ha beállítottad a 4 GitHub Secret kulcsot, a „Verzió és eszköz” kártyán a „✓ Saját fix kulcs” felirat jelzi, hogy törlés nélkül, minden adat megőrzésével frissül."),
                 ManualItem("Azonnali újratöltés és cache törlés", "Ha a Home Assistantban módosítottad a kártyákat és régi verzió látszik, a rejtett menüben lévő „Cache törlése” gomb frissen lehúzza a felületet.")
             )
         ),
@@ -129,8 +142,9 @@ object AppManual {
             items = listOf(
                 ManualItem("Teljes képernyős (Immersive) mód", "Teljesen elrejti az Android felső állapotsávját és az alsó navigációs gombokat. Sima http:// helyi IP-címmel is működik, ellentétben a Chrome-mal."),
                 ManualItem("Kijelző folyamatos ébrentartása", "Megakadályozza, hogy a tablet lezárjon vagy alvó módba lépjen, így a dashboard mindig egy érintésre készen áll."),
-                ManualItem("Automatikus indulás bootkor", "Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”."),
+                ManualItem("Automatikus indulás bootkor", "Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et, és átugorja a gyári csúsztatós zárképernyőt. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”."),
                 ManualItem("Kezdőlap (Kiosk Launcher) mód", "A legbiztosabb módszer fali tabletre: bekapcsolva a HomeFrame választható alapértelmezett kezdőképernyőként, így a tablet bekapcsolás után azonnal a Home Assistant dashboardra indul, minden Android 12 háttérkorlátozás nélkül. Kikapcsolva azonnal visszaadja az eredeti tablet kezdőlapot."),
+                ManualItem("Automatikus frissítés keresése (GitHub OTA)", "Induláskor ellenőrzi a megadott GitHub repó legfrissebb Release kiadását, és ha új verzió van, értesít. A rejtett menüből bármikor egy gombnyomással letölthető és telepíthető az új APK."),
                 ManualItem("Watchdog (öngyógyítás)", "Figyeli a betöltési és hálózati hibákat, és újraindítás után a Wi-Fi felcsatlakozásakor azonnal betölti a dashboardot. Ha a Home Assistant újraindul, a megadott másodperc után csendben újratölt."),
                 ManualItem("HA felső fejléc elrejtése", "Mély Shadow DOM elrejtéssel eltünteti a Home Assistant felső sávját és a helyét is kinullázza (HACS kiosk-mode nélkül). Kikapcsoláskor azonnal visszaáll."),
                 ManualItem("HA bal oldalsáv elrejtése", "Elrejti a Home Assistant bal oldali menüsávját és a menügombot, így a teljes kijelzőt csak a fali kártyáid töltik ki. Átjelentkezéshez bármikor visszakapcsolható."),
@@ -144,9 +158,10 @@ object AppManual {
             title = "Telepítés és gyors hibaelhárítás",
             intro = "Hasznos tippek Android 12-es (BMAX I9 Plus) és más Android 8–15 fali tabletek beállításához.",
             items = listOf(
-                ManualItem("Ismeretlen alkalmazások és Play Protect", "Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót."),
-                ManualItem("Automatikus indulás Android 12-n (BMAX I9 Plus)", "Android 10-től a rendszer biztonsági okból blokkolja a háttérből indított ablakokat bootkor. A v1.0.6 rejtett menüjében koppints az „Engedély: Más appok felett” és az „Akku: Korlátlan” gombokra, VAGY állítsd be a „Kezdőlap (Kiosk) választása” gombbal alapértelmezett kezdőlapnak a HomeFrame-et — ez 100%-osan és gyorsan indul minden újraindításnál."),
-                ManualItem("Valósidejű kamerakép késés elkerülése", "A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.")
+                ManualItem("Gyári zárképernyő eltüntetése újraindításkor", "A v1.0.7 automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót."),
+                ManualItem("Miért kért még egyszer törlést a frissítés?", "Ha a régi verzió még ideiglenes debug kulccsal készült, a saját fix kulcs beállítása után az ELSŐ váltásnál egyszer még törölni kell a régit. Ellenőrizd a rejtett menü „Verzió és eszköz” kártyáján: ha a „✓ Saját fix kulcs” zöld felirat látszik, a következő verzió már törlés nélkül frissül!"),
+                ManualItem("Automatikus indulás Android 12-n (BMAX I9 Plus)", "A rejtett menüben koppints a „Kezdőlap választás” gombra és válaszd a HomeFrame-et, vagy engedélyezd a „Más appok engedély” és „Akku: Korlátlan” gombokat."),
+                ManualItem("Valósidejű kamerakép késés elkerülése", "A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” appot.")
             )
         )
     )

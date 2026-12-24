@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.6',
-  versionCode: 7,
+  versionName: '1.0.7',
+  versionCode: 8,
   releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
@@ -46,6 +46,8 @@ export interface HomeFrameConfig {
   batteryIntervalMin: number;
   pinEnabled: boolean;
   pinCode: string;
+  githubRepo: string;
+  autoUpdateCheckEnabled: boolean;
 }
 
 export const DEFAULT_CONFIG: HomeFrameConfig = {
@@ -72,6 +74,8 @@ export const DEFAULT_CONFIG: HomeFrameConfig = {
   batteryIntervalMin: 10,
   pinEnabled: false,
   pinCode: '1234',
+  githubRepo: '',
+  autoUpdateCheckEnabled: true,
 };
 
 export interface ChangelogEntry {
@@ -83,6 +87,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.7',
+    versionCode: 8,
+    date: '2026-12-24',
+    summary: 'Beépített 1-kattintásos GitHub frissítés (OTA), zárképernyő átugrása bootkor és aláíró kulcs ellenőrző',
+    changes: [
+      'Beépített GitHub frissítéskereső és 1-gombos letöltő/telepítő (AppUpdater + FileProvider) közvetlenül a rejtett menüben — nincs többé szükség Google Drive-ra vagy kézi fájlmozgatásra.',
+      'Automatikus GitHub Release közzététel a Build HomeFrame APK munkafolyamatban, így minden új build azonnal elérhető a tablet frissítéskeresőjéből.',
+      'Zárképernyő átugrása induláskor (showWhenLocked, turnScreenOn és requestDismissKeyguard), hogy boot után ne a gyári zárolt képernyő, hanem rögtön a HomeFrame dashboard jelenjen meg.',
+      'Aláíró kulcs diagnosztika a „Verzió és eszköz” kártyán: pontosan kiírja, hogy saját fix kulccsal (törlés nélküli frissítés) vagy ideiglenes debug kulccsal készült-e az APK.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.7-re.',
+    ],
+  },
   {
     versionName: '1.0.6',
     versionCode: 7,
@@ -196,9 +213,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Érintsd meg gyorsan 5 alkalommal a kijelző bal felső sarkát (2,5 másodpercen belül). Ha engedélyezted a PIN-kódot, a rendszer bekéri a 4 számjegyet.',
       },
       {
-        title: 'Beállítások megőrzése frissítéskor',
+        title: 'Beállítások megőrzése és 1-gombos GitHub frissítés',
         detail:
-          'Ha beállítottad a 4 GitHub Secret kulcsot a „HomeFrame Aláíró Kulcs Generálása” munkafolyamattal, minden újabb verzió (pl. v1.0.6, v1.1.0) törlés nélkül, sima „Frissítés” gombbal települ, és megmarad az URL, a BMAX belépés és minden kapcsolód.',
+          'Add meg egyszer a rejtett menüben a GitHub repódat (pl. felhasznalo/homeframe), és onnantól a „Frissítés keresése most” gombbal a tablet közvetlenül letölti és telepíti az új kiadást — Google Drive nélkül! Ha beállítottad a 4 GitHub Secret kulcsot, a „Verzió és eszköz” kártyán a „✓ Saját fix kulcs” felirat jelzi, hogy törlés nélkül, minden adat megőrzésével frissül.',
       },
       {
         title: 'Azonnali újratöltés és cache törlés',
@@ -226,12 +243,17 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       {
         title: 'Automatikus indulás bootkor',
         detail:
-          'Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”.',
+          'Áramszünet vagy tablet-újraindítás után 3 másodperc kímélő késleltetéssel elindítja a HomeFrame-et, és átugorja a gyári csúsztatós zárképernyőt. Android 10–15-ön (pl. BMAX Android 12) ehhez a rejtett menüben engedélyezd a „Más appok felett” jogosultságot, vagy kapcsold be a „Kezdőlap (Kiosk Launcher) módot”.',
       },
       {
         title: 'Kezdőlap (Kiosk Launcher) mód',
         detail:
           'A legbiztosabb módszer fali tabletre: bekapcsolva a HomeFrame választható alapértelmezett kezdőképernyőként, így a tablet bekapcsolás után azonnal a Home Assistant dashboardra indul, minden Android 12 háttérkorlátozás nélkül. Kikapcsolva azonnal visszaadja az eredeti tablet kezdőlapot.',
+      },
+      {
+        title: 'Automatikus frissítés keresése (GitHub OTA)',
+        detail:
+          'Induláskor ellenőrzi a megadott GitHub repó legfrissebb Release kiadását, és ha új verzió van, értesít. A rejtett menüből bármikor egy gombnyomással letölthető és telepíthető az új APK.',
       },
       {
         title: 'Watchdog (öngyógyítás)',
@@ -277,19 +299,24 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       'Hasznos tippek Android 12-es (BMAX I9 Plus) és más Android 8–15 fali tabletek beállításához.',
     items: [
       {
-        title: 'Ismeretlen alkalmazások és Play Protect',
+        title: 'Gyári zárképernyő eltüntetése újraindításkor',
         detail:
-          'Az első .apk telepítésnél engedélyezd a böngészőnek/fájlkezelőnek az ismeretlen alkalmazások telepítését. Play Protect üzenetnél válaszd a „További részletek → Telepítés mindenképp” opciót.',
+          'A v1.0.7 automatikusan a zárképernyő fölé lép és feloldja a sima csúsztatós zárat. A legtisztább fali működéshez a BMAX Beállítások → Biztonság → Képernyőzár menüben válaszd a „Nincs” opciót.',
+      },
+      {
+        title: 'Miért kért még egyszer törlést a frissítés?',
+        detail:
+          'Ha a régi verzió még ideiglenes debug kulccsal készült, a saját fix kulcs beállítása után az ELSŐ váltásnál egyszer még törölni kell a régit. Ellenőrizd a rejtett menü „Verzió és eszköz” kártyáján: ha a „✓ Saját fix kulcs” zöld felirat látszik, a következő verzió már törlés nélkül frissül!',
       },
       {
         title: 'Automatikus indulás Android 12-n (BMAX I9 Plus)',
         detail:
-          'Android 10-től a rendszer biztonsági okból blokkolja a háttérből indított ablakokat bootkor. A v1.0.6 rejtett menüjében koppints az „Engedély: Más appok felett” és az „Akku: Korlátlan” gombokra, VAGY állítsd be a „Kezdőlap (Kiosk) választása” gombbal alapértelmezett kezdőlapnak a HomeFrame-et — ez 100%-osan és gyorsan indul minden újraindításnál.',
+          'A rejtett menüben koppints a „Kezdőlap választás” gombra és válaszd a HomeFrame-et, vagy engedélyezd a „Más appok engedély” és „Akku: Korlátlan” gombokat.',
       },
       {
         title: 'Valósidejű kamerakép késés elkerülése',
         detail:
-          'A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha a rejtett menü „Verzió és eszköz” kártyáján régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” alkalmazást.',
+          'A HomeFrame v1.0.4+ hardveres WebView gyorsítást és Chrome-kompatibilis WebRTC beállításokat használ. Ha régi WebView verziót látsz, frissítsd a Play Áruházból az „Android System WebView” appot.',
       },
     ],
   },
