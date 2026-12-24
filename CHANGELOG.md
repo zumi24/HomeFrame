@@ -2,6 +2,13 @@
 
 Minden módosításkor növeljük a `versionName` és a `versionCode` értéket, és az offline kézikönyv is együtt frissül az alkalmazással.
 
+## v1.0.8 (build 9) — 2026-12-24
+
+OTA frissítési tesztkiadás (v1.0.7 → v1.0.8 törlés nélküli, 1-gombos GitHub frissítés ellenőrzéséhez)
+
+- Verzióléptetés v1.0.8-ra (build 9) a tableten belüli 1-gombos GitHub frissítés és az adatmegőrzés (URL, BMAX belépés, kapcsolók) teszteléséhez.
+- Beépített offline kézikönyv és verziótörténet frissítve v1.0.8-ra.
+
 ## v1.0.7 (build 8) — 2026-12-24
 
 Beépített 1-kattintásos GitHub frissítés (OTA), zárképernyő átugrása bootkor és aláíró kulcs ellenőrző

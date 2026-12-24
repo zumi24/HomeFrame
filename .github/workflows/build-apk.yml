@@ -41,7 +41,7 @@ jobs:
             echo ">>> Aláírás: Ideiglenes debug kulcs (a frissítéshez állítsd be a 4 GitHub Secretet)."
           fi
 
-      - name: HomeFrame-v1.0.7.apk fordítása
+      - name: HomeFrame-v1.0.8.apk fordítása
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -52,25 +52,25 @@ jobs:
       - name: APK átnevezése verziószámmal
         run: |
           mkdir -p dist-apk
-          cp android/app/build/outputs/apk/release/app-release*.apk dist-apk/HomeFrame-v1.0.7.apk
+          cp android/app/build/outputs/apk/release/app-release*.apk dist-apk/HomeFrame-v1.0.8.apk
 
-      - name: HomeFrame-v1.0.7.apk feltöltése (letölthető Artifact)
+      - name: HomeFrame-v1.0.8.apk feltöltése (letölthető Artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: HomeFrame-v1.0.7
-          path: dist-apk/HomeFrame-v1.0.7.apk
+          name: HomeFrame-v1.0.8
+          path: dist-apk/HomeFrame-v1.0.8.apk
           retention-days: 90
 
       - name: GitHub Release közzététele (tableten belüli frissítéshez)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.7"
+          TAG="v1.0.8"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist-apk/HomeFrame-v1.0.7.apk --clobber
+            gh release upload "$TAG" dist-apk/HomeFrame-v1.0.8.apk --clobber
           else
-            gh release create "$TAG" dist-apk/HomeFrame-v1.0.7.apk \
+            gh release create "$TAG" dist-apk/HomeFrame-v1.0.8.apk \
               --title "HomeFrame $TAG" \
-              --notes "Automatikus HomeFrame $TAG kiadás a GitHub Actions-ből. A tablet rejtett menüjéből egyetlen koppintással frissíthető." \
+              --notes "HomeFrame $TAG kiadás (törlés nélküli, 1-gombos frissítés a rejtett menüből)." \
               --latest
           fi

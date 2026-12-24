@@ -26,6 +26,16 @@ object AppManual {
 
     val releaseNotes: List<ReleaseNote> = listOf(
         ReleaseNote(
+            version = "v1.0.8",
+            buildCode = 9,
+            date = "2026-12-24",
+            summary = "OTA frissítési tesztkiadás (v1.0.7 → v1.0.8 törlés nélküli, 1-gombos GitHub frissítés ellenőrzéséhez)",
+            changes = listOf(
+                "Verzióléptetés v1.0.8-ra (build 9) a tableten belüli 1-gombos GitHub frissítés és az adatmegőrzés (URL, BMAX belépés, kapcsolók) teszteléséhez.",
+                "Beépített offline kézikönyv és verziótörténet frissítve v1.0.8-ra."
+            )
+        ),
+        ReleaseNote(
             version = "v1.0.7",
             buildCode = 8,
             date = "2026-12-24",

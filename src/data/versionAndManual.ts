@@ -13,8 +13,8 @@ export interface AppMeta {
 export const APP_META: AppMeta = {
   name: 'HomeFrame',
   applicationId: 'hu.homeframe.kiosk',
-  versionName: '1.0.7',
-  versionCode: 8,
+  versionName: '1.0.8',
+  versionCode: 9,
   releaseDate: '2026-12-24',
   minSdk: 26,
   targetSdk: 34,
@@ -87,6 +87,16 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_RELEASES: ChangelogEntry[] = [
+  {
+    versionName: '1.0.8',
+    versionCode: 9,
+    date: '2026-12-24',
+    summary: 'OTA frissítési tesztkiadás (v1.0.7 → v1.0.8 törlés nélküli, 1-gombos GitHub frissítés ellenőrzéséhez)',
+    changes: [
+      'Verzióléptetés v1.0.8-ra (build 9) a tableten belüli 1-gombos GitHub frissítés és az adatmegőrzés (URL, BMAX belépés, kapcsolók) teszteléséhez.',
+      'Beépített offline kézikönyv és verziótörténet frissítve v1.0.8-ra.',
+    ],
+  },
   {
     versionName: '1.0.7',
     versionCode: 8,
